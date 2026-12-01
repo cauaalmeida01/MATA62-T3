@@ -1,6 +1,6 @@
 # ADR-008 — FreeTSA como autoridade de carimbo do tempo
 
-- **Status:** Aceita
+- **Status:** Substituída pela ADR-015
 - **Data:** 16/11/2026 (acordada com o Grupo 4 em 10/11/2026)
 - **ADR do T2 afetada:** ADR-003 (Auditabilidade e integridade na origem das evidências)
 

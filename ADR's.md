@@ -16,3 +16,15 @@ A tabela acima é do Grupo 4 e fica como está. O documento arquitetural do T2 (
 | ADR 3 - Integridade das evidências | ADR-003 | Aceita; emendada pela ADR-006 e pela ADR-008 | Hash, manifesto, carimbo RFC 3161, armazenamento imutável e trilha continuam. O S3 dá lugar ao RustFS (ADR-006), e a ACT ICP-Brasil à FreeTSA (ADR-008) |
 | ADR 4 - Autenticação e controle de acesso | ADR-001 | Aceita; emendada pela ADR-007 e pela ADR-009 | Login obrigatório, sessão que expira e checagem em cada serviço continuam. O Cognito e o KMS dão lugar a JWT próprio e chaves em variáveis de ambiente (ADR-007); o contêiner efêmero por captura, a um contexto de navegador novo por captura (ADR-009) |
 | ADR 5 - Débito de créditos | ADR-004 | Aceita, sem alteração | Implementada como decidida: reservar, efetivar ou liberar, com DLQ e reconciliação |
+
+### Emendas propostas em 01/12/2026
+
+A nova demanda do cliente (organizações, créditos compartilhados, isolamento de dados e instalação na infraestrutura do cliente) gerou as ADR-011 a ADR-015, em [`docs/adr/`](docs/adr/README.md). Estão com status "Proposta". As tabelas acima ficam como estão.
+
+| Nesta tabela | No PDF | ADRs novas que a afetam |
+|---|---|---|
+| ADR 1 - Estilo arquitetural | ADR-005 | ADR-013 (pool e silo: banco compartilhado com RLS ou banco próprio por organização) e ADR-014 (a mesma implantação roda na infraestrutura do cliente) |
+| ADR 2 - Processamento da captura | ADR-002 | ADR-012 (a mensagem da fila leva `orgId`, em nova versão) |
+| ADR 3 - Integridade das evidências | ADR-003 | ADR-015 (volta à ACT ICP-Brasil, sem relógio local em produção; substitui a ADR-008) e ADR-012 (evidências da organização) |
+| ADR 4 - Autenticação e controle de acesso | ADR-001 | ADR-011 (organização e papel no token, guard de papel) e ADR-013 (isolamento entre organizações imposto também pelo banco) |
+| ADR 5 - Débito de créditos | ADR-004 | ADR-012 (a carteira passa a ser da organização; a reserva registra o membro que pediu) |
