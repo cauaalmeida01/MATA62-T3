@@ -16,6 +16,8 @@ interface LinhaUsuario {
   criado_em: Date;
 }
 
+const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class PostgresUsuarioRepository implements IUsuarioRepository {
   constructor(private readonly db: ContasDatabaseService) {}
@@ -50,8 +52,16 @@ export class PostgresUsuarioRepository implements IUsuarioRepository {
 
   async buscarPorEmail(email: string): Promise<Usuario | null> {
     const r = await this.db.query<LinhaUsuario>('SELECT * FROM contas.usuarios WHERE email = $1', [email]);
-    const l = r.rows[0];
-    if (!l) return null;
+    return r.rows[0] ? this.paraUsuario(r.rows[0]) : null;
+  }
+
+  async buscarPorId(id: string): Promise<Usuario | null> {
+    if (!REGEX_UUID.test(id)) return null;
+    const r = await this.db.query<LinhaUsuario>('SELECT * FROM contas.usuarios WHERE id = $1', [id]);
+    return r.rows[0] ? this.paraUsuario(r.rows[0]) : null;
+  }
+
+  private paraUsuario(l: LinhaUsuario): Usuario {
     return new Usuario({
       id: l.id,
       nome: l.nome,
