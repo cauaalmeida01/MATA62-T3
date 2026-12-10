@@ -19,7 +19,7 @@ A ADR-010 decidiu que a fila serve só para a captura e que as outras chamadas e
 ## Decisão
 
 - **Uma fila nova, `notificacoes`, com DLQ `notificacoes-dlq`** depois de 3 recebimentos (`infra/elasticmq/elasticmq.conf`), no mesmo formato da fila `captura`.
-- **Quem publica não conhece SQS nem SMTP.** A porta `IPublicadorNotificacao` e o adaptador `SqsPublicadorNotificacao` ficam em `libs/infra/src/notificacoes`. O evento é `{ eventoId, tipo, usuarioId?, email?, dados }` (`docs/contratos.md`, seção 4.2).
+- **Quem publica não conhece SQS nem SMTP.** A porta `IPublicadorNotificacao` fica em `libs/compartilhado/src/notificacoes` (como a `ITokensRevogados`) e o adaptador `SqsPublicadorNotificacao` em `libs/infra/src/notificacoes`. O evento é `{ eventoId, tipo, usuarioId?, email?, dados }` (`docs/contratos.md`, seção 4.2).
 - **Um serviço novo, o `notificacoes-worker`**, no molde do captura-worker: consome a fila, resolve o destinatário e envia. Se o evento traz `email`, usa esse; senão busca nome e e-mail na contas-api por uma rota interna (`GET /api/internal/usuarios/:id/contato`), como manda a ADR-010.
 - **Um modelo de e-mail por tipo**, num mapa `tipo → modelo`. Tipo novo é modelo novo no mapa; o caso de uso e o consumidor não mudam.
 - **Mailpit no lugar do SES** (ADR-006). O envio fica atrás da porta `IEnviadorEmail`, com o adaptador `SmtpEnviadorEmail` (nodemailer). Os e-mails aparecem em `http://localhost:8025`.
@@ -50,7 +50,7 @@ O e-mail é um efeito colateral do registro, não parte dele. A fila deixa o avi
 - **Um aviso pode se perder.** Se a fila estiver fora do ar na hora da conclusão, o evento não é publicado e só fica o log. Uma conclusão repetida republica com o mesmo `eventoId`, mas nada força essa repetição. O outbox (alternativa 3) resolve isso.
 - A `notificacoes-dlq` não tem consumidor: quem quiser saber dos e-mails que falharam precisa olhar a fila.
 - Mais um contêiner e mais um esquema (`notificacoes`).
-- A porta `IPublicadorNotificacao` fica em `libs/infra`, e não no domínio de cada serviço, como as outras portas. Foi para que todos usassem o mesmo contrato desde o primeiro dia.
+- A porta `IPublicadorNotificacao` fica em `libs/compartilhado`, e não no domínio de cada serviço, como as outras portas. Foi para que todos usassem o mesmo contrato desde o primeiro dia, no mesmo padrão da `ITokensRevogados`.
 
 ## Requisitos e restrições relacionados
 

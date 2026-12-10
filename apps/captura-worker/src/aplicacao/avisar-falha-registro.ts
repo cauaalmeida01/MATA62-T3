@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eventoIdDeterministico, IPublicadorNotificacao, PUBLICADOR_NOTIFICACAO } from '@app/infra';
+import { eventoIdDeterministico, IPublicadorNotificacao, PUBLICADOR_NOTIFICACAO } from '@app/compartilhado';
 import { MensagemFilaCapturaV1 } from '../dominio';
 
 /**

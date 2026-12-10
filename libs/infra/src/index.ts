@@ -7,5 +7,4 @@ export * from './contas/contas-database.service';
 export * from './creditos/creditos-database.service';
 export * from './postgres/banco-postgres';
 export * from './registro/registro-database.service';
-export * from './notificacoes/publicador-notificacao.port';
 export * from './notificacoes/sqs-publicador-notificacao';

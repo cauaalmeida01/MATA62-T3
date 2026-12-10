@@ -92,7 +92,7 @@ Mensagem publicada pela registro-api:
 
 ### 4.2 Fila `notificacoes` (ADR-016)
 
-- Qualquer serviço publica pela porta `IPublicadorNotificacao` (`libs/infra/src/notificacoes`), com o adaptador `SqsPublicadorNotificacao`. Quem publica não conhece SQS nem SMTP.
+- Qualquer serviço publica pela porta `IPublicadorNotificacao` (`libs/compartilhado/src/notificacoes`), com o adaptador `SqsPublicadorNotificacao` (`libs/infra/src/notificacoes`). Quem publica não conhece SQS nem SMTP.
 - O **notificacoes-worker** consome, escolhe o modelo de e-mail pelo `tipo` e envia pelo SMTP (Mailpit no T3, `http://localhost:8025`).
 - Depois de **3 recebimentos sem confirmação**, a mensagem vai para `notificacoes-dlq`. Ninguém consome essa DLQ: ela fica para inspeção.
 - **Idempotência:** o worker grava cada `eventoId` enviado em `notificacoes.enviadas` e confirma sem reenviar um `eventoId` repetido. Quem pode publicar o mesmo fato duas vezes usa `eventoIdDeterministico(tipo, chave)`.

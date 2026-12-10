@@ -1,4 +1,4 @@
-import { EventoNotificacao, eventoIdDeterministico, IPublicadorNotificacao } from '@app/infra';
+import { EventoNotificacao, eventoIdDeterministico, IPublicadorNotificacao } from '@app/compartilhado';
 import { AvisarConclusaoRegistro } from './avisar-conclusao';
 import { ConcluirRegistro } from './concluir-registro';
 import { CreditosClientFalso, novoRegistro, RegistroRepositorioEmMemoria } from './testes/dubles';

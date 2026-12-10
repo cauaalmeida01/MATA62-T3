@@ -1,5 +1,5 @@
 import { DeleteMessageCommand, Message } from '@aws-sdk/client-sqs';
-import { eventoIdDeterministico } from '@app/infra';
+import { eventoIdDeterministico } from '@app/compartilhado';
 import { criarCatalogoModelos, EnviarNotificacaoUseCase } from './aplicacao';
 import {
   ContatoUsuario,

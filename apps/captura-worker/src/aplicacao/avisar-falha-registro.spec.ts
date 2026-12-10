@@ -1,4 +1,4 @@
-import { EventoNotificacao, eventoIdDeterministico, IPublicadorNotificacao } from '@app/infra';
+import { EventoNotificacao, eventoIdDeterministico, IPublicadorNotificacao } from '@app/compartilhado';
 import { ICreditosClient, ISolicitacaoWorkerRepository, MensagemFilaCapturaV1, SolicitacaoWorker } from '../dominio';
 import { AvisarFalhaRegistro } from './avisar-falha-registro';
 import { ProcessarDlqUseCase } from './processar-dlq.use-case';

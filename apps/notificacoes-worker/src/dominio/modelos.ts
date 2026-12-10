@@ -1,7 +1,7 @@
-import type { EventoNotificacao } from '@app/infra';
+import type { EventoNotificacao } from '@app/compartilhado';
 
 /** Mensagem da fila `notificacoes` (docs/contratos.md, seção 4). O contrato mora em libs/infra. */
-export type { EventoNotificacao, TipoNotificacao } from '@app/infra';
+export type { EventoNotificacao, TipoNotificacao } from '@app/compartilhado';
 
 /** Para quem vai o e-mail. O nome é opcional: quem publica só com e-mail (ex.: RECUPERACAO_SENHA) não tem nome. */
 export interface Destinatario {

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { HealthModule, JwtAuthGuard, TOKENS_REVOGADOS } from '@app/compartilhado';
-import { PostgresTokensRevogados, PUBLICADOR_NOTIFICACAO, SqsPublicadorNotificacao } from '@app/infra';
+import { HealthModule, JwtAuthGuard, PUBLICADOR_NOTIFICACAO, TOKENS_REVOGADOS } from '@app/compartilhado';
+import { PostgresTokensRevogados, SqsPublicadorNotificacao } from '@app/infra';
 import { AvisarConclusaoRegistro } from './aplicacao/avisar-conclusao';
 import { ConcluirRegistro } from './aplicacao/concluir-registro';
 import { DetalharRegistro, ListarRegistros } from './aplicacao/consultar-registros';
