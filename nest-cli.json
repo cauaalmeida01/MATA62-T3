@@ -63,6 +63,15 @@
         "tsConfigPath": "apps/relatorios-api/tsconfig.app.json"
       }
     },
+    "notificacoes-worker": {
+      "type": "application",
+      "root": "apps/notificacoes-worker",
+      "entryFile": "main",
+      "sourceRoot": "apps/notificacoes-worker/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/notificacoes-worker/tsconfig.app.json"
+      }
+    },
     "compartilhado": {
       "type": "library",
       "root": "libs/compartilhado",

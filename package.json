@@ -5,7 +5,7 @@
   "description": "Veridit - Trabalho III (MATA62/UFBA): implementação da arquitetura baseada em serviços do Grupo 4 (T2)",
   "license": "UNLICENSED",
   "scripts": {
-    "build": "for app in contas-api creditos-api registro-api captura-worker evidencia-api relatorios-api; do nest build $app || exit 1; done",
+    "build": "for app in contas-api creditos-api registro-api captura-worker evidencia-api relatorios-api notificacoes-worker; do nest build $app || exit 1; done",
     "build:app": "nest build",
     "start:dev": "nest start --watch",
     "test": "jest",
