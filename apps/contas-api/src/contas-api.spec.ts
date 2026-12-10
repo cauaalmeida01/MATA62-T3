@@ -9,6 +9,7 @@ class UsuariosEmMemoria implements IUsuarioRepository {
   existeCpfHash = async (h: string) => this.lista.some((u) => u.cpfHash === h);
   criar = async (u: Usuario) => void this.lista.push(u);
   buscarPorEmail = async (email: string) => this.lista.find((u) => u.email === email) ?? null;
+  buscarPorId = async (id: string) => this.lista.find((u) => u.id === id) ?? null;
 }
 
 class CreditosFalso implements ICreditosClient {
