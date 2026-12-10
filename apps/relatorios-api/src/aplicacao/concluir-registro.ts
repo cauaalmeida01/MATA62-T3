@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConclusaoDivergente } from '../dominio/erros';
 import { CREDITOS_CLIENT, CreditosClient, REGISTRO_REPOSITORIO, RegistroRepositorio } from '../dominio/portas';
 import { NovoRegistro, Registro } from '../dominio/registro';
+import { AvisarConclusaoRegistro } from './avisar-conclusao';
 
 export interface ResultadoConclusao {
   registroId: string;
@@ -19,12 +20,14 @@ export interface ResultadoConclusao {
  *     efetivar de novo é idempotente. Gravando antes, uma falha ao efetivar deixaria um
  *     registro pronto com a reserva aberta, e a reconciliação a liberaria: captura de graça.
  *  3. Grava o registro.
+ *  4. Avisa o dono por e-mail (REQ11b). Falha no aviso não desfaz a conclusão.
  */
 @Injectable()
 export class ConcluirRegistro {
   constructor(
     @Inject(REGISTRO_REPOSITORIO) private readonly registros: RegistroRepositorio,
     @Inject(CREDITOS_CLIENT) private readonly creditos: CreditosClient,
+    @Optional() private readonly aviso?: AvisarConclusaoRegistro,
   ) {}
 
   async executar(dados: NovoRegistro): Promise<ResultadoConclusao> {
@@ -38,11 +41,14 @@ export class ConcluirRegistro {
 
     const salvo = await this.registros.salvar(registro);
     if (salvo.id !== registro.id) return this.repetida(salvo, dados);
+    await this.aviso?.avisar(salvo);
     return { registroId: salvo.id, criado: true };
   }
 
-  private repetida(existente: Registro, dados: NovoRegistro): ResultadoConclusao {
+  private async repetida(existente: Registro, dados: NovoRegistro): Promise<ResultadoConclusao> {
     if (!existente.pertenceA(dados.userId)) throw new ConclusaoDivergente(dados.solicitacaoId);
+    // Mesmo eventoId da primeira vez: republicar cobre um aviso que falhou, sem e-mail em dobro.
+    await this.aviso?.avisar(existente);
     return { registroId: existente.id, criado: false };
   }
 }
