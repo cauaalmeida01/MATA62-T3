@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HealthModule, JwtAuthGuard, TOKENS_REVOGADOS } from '@app/compartilhado';
-import { PostgresTokensRevogados } from '@app/infra';
+import { PostgresTokensRevogados, PUBLICADOR_NOTIFICACAO, SqsPublicadorNotificacao } from '@app/infra';
+import { AvisarConclusaoRegistro } from './aplicacao/avisar-conclusao';
 import { ConcluirRegistro } from './aplicacao/concluir-registro';
 import { DetalharRegistro, ListarRegistros } from './aplicacao/consultar-registros';
 import { CREDITOS_CLIENT, REGISTRO_REPOSITORIO } from './dominio/portas';
@@ -21,6 +22,7 @@ import { RelatoriosDatabaseService } from './infra/relatorios-database.service';
   controllers: [RegistrosController, ConclusaoController],
   providers: [
     ConcluirRegistro,
+    AvisarConclusaoRegistro,
     ListarRegistros,
     DetalharRegistro,
     JwtAuthGuard,
@@ -29,6 +31,7 @@ import { RelatoriosDatabaseService } from './infra/relatorios-database.service';
     { provide: REGISTRO_REPOSITORIO, useClass: RegistroRepositorioPrisma },
     { provide: CREDITOS_CLIENT, useClass: CreditosClientHttp },
     { provide: CREDITOS_URL, useFactory: () => obrigatoria('CREDITOS_URL') },
+    { provide: PUBLICADOR_NOTIFICACAO, useFactory: () => new SqsPublicadorNotificacao() },
     {
       provide: TOKENS_REVOGADOS,
       useFactory: (db: RelatoriosDatabaseService) => new PostgresTokensRevogados(db),
