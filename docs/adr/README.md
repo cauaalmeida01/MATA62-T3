@@ -23,6 +23,7 @@ As ADR-001 a ADR-005 são do Grupo 4 e estão no [documento arquitetural do T2](
 | [ADR-013](ADR-013-isolamento-de-inquilinos-pool-e-silo.md) | Isolamento de inquilinos híbrido: pool e silo | Proposta | emenda a ADR-005 e a ADR-010 |
 | [ADR-014](ADR-014-instalacao-na-infraestrutura-do-cliente.md) | Instalação na infraestrutura do cliente com uma única base de código | Proposta | emenda a ADR-006 (e a ADR-005) |
 | [ADR-015](ADR-015-carimbo-act-icp-brasil.md) | Carimbo do tempo por ACT credenciada na ICP-Brasil, sem relógio local em produção | Proposta | substitui a ADR-008; volta à ADR-003 |
+| [ADR-016](ADR-016-notificacoes-por-fila.md) | Notificações por e-mail assíncronas, por fila | Proposta | emenda a ADR-010; aplica a ADR-006 ao componente 08 |
 
 Os desvios trocam serviços gerenciados da AWS por equivalentes locais e definem o que o T2 não definiu. Não mudam o estilo baseado em serviços, os seis serviços nem as Top 4 características.
 
