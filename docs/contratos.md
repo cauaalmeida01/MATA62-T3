@@ -36,7 +36,8 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `POST /api/internal/reservas/:id/efetivar` | creditos-api | relatorios-api | `200 { reservaId, status: "EFETIVADA" }`; se já efetivada → `200` (idempotente); se liberada → `409`; inexistente → `404` |
 | `POST /api/internal/reservas/:id/liberar` | creditos-api | captura-worker (DLQ) e reconciliação | corpo opcional `{ motivo }` → `200 { reservaId, status: "LIBERADA" }`; se já liberada → `200`; se efetivada → `409`; inexistente → `404` |
 | `POST /api/internal/evidencias` | evidencia-api | captura-worker | Cabeçalho obrigatório: `x-internal-api-key` (valor de `EVIDENCIA_INTERNAL_KEY`). `multipart/form-data`: `metadados` (JSON abaixo) + arquivos repetidos no campo `arquivos`; tipos aceitos: `TELA`, `HAR` e `HTML` → `201` com o pacote selado |
-| `POST /api/internal/registros/:solicitacaoId/conclusao` | relatorios-api | captura-worker | `{ userId, reservaId, url, titulo, inicio, fim, pacote }` → `201 { registroId }`; repetida → `200` com o mesmo `registroId` |
+| `POST /api/internal/registros/:solicitacaoId/conclusao` | relatorios-api | captura-worker | `{ userId, reservaId, url, titulo, inicio, fim, pacote }` → `201 { registroId }`; repetida → `200` com o mesmo `registroId`. Depois de concluir, publica `REGISTRO_CONCLUIDO` na fila `notificacoes` (seção 4) |
+| `GET /api/internal/usuarios/:id/contato` | contas-api | notificacoes-worker | `200 { nome, email }`; usuário inexistente (ou id que não é UUID) → `404 NAO_ENCONTRADO`. Só nome e e-mail: nada de CPF, OAB ou telefone |
 
 Metadados enviados com as evidências:
 
@@ -65,11 +66,13 @@ Pacote selado devolvido pela evidencia-api:
 
 `carimbo.fonte` é `FREETSA` ou `RELOGIO_LOCAL`, quando a FreeTSA não responde. O relatório precisa mostrar qual foi usada.
 
-## 4. Fila de captura (ElasticMQ, API do SQS)
+## 4. Filas (ElasticMQ, API do SQS)
+
+### 4.1 Fila `captura`
 
 - Fila `captura`: depois de **3 recebimentos sem confirmação**, a mensagem vai sozinha para `captura-dlq` (`infra/elasticmq/elasticmq.conf`).
 - O worker só apaga a mensagem (confirma) depois que a conclusão respondeu com sucesso.
-- O consumidor da `captura-dlq` libera a reserva e marca a solicitação como `FALHOU`.
+- O consumidor da `captura-dlq` libera a reserva, marca a solicitação como `FALHOU` e publica `REGISTRO_FALHOU` na fila `notificacoes`.
 - O job de reconciliação libera reservas `RESERVADA` há mais de 15 minutos sem solicitação em andamento. Isso cobre a falha entre gravar a solicitação e publicar na fila.
 
 Mensagem publicada pela registro-api:
@@ -86,6 +89,35 @@ Mensagem publicada pela registro-api:
   "solicitadoEm": "2026-11-12T13:00:00.000Z"
 }
 ```
+
+### 4.2 Fila `notificacoes` (ADR-016)
+
+- Qualquer serviço publica pela porta `IPublicadorNotificacao` (`libs/infra/src/notificacoes`), com o adaptador `SqsPublicadorNotificacao`. Quem publica não conhece SQS nem SMTP.
+- O **notificacoes-worker** consome, escolhe o modelo de e-mail pelo `tipo` e envia pelo SMTP (Mailpit no T3, `http://localhost:8025`).
+- Depois de **3 recebimentos sem confirmação**, a mensagem vai para `notificacoes-dlq`. Ninguém consome essa DLQ: ela fica para inspeção.
+- **Idempotência:** o worker grava cada `eventoId` enviado em `notificacoes.enviadas` e confirma sem reenviar um `eventoId` repetido. Quem pode publicar o mesmo fato duas vezes usa `eventoIdDeterministico(tipo, chave)`.
+- **Falha ao publicar nunca desfaz a operação de quem publica:** a conclusão do registro e a liberação do crédito continuam valendo, e o erro vai para o log.
+
+Mensagem:
+
+```json
+{
+  "eventoId": "uuid",
+  "tipo": "REGISTRO_CONCLUIDO",
+  "usuarioId": "uuid",
+  "email": "opcional@exemplo.com",
+  "dados": {}
+}
+```
+
+- `usuarioId` ou `email` é obrigatório. Se vier `email`, ele é usado direto; senão o worker busca nome e e-mail em `GET /api/internal/usuarios/:id/contato`.
+- `tipo` e `dados` de cada evento:
+
+| `tipo` | Quem publica | `eventoId` | Destinatário | `dados` |
+|---|---|---|---|---|
+| `REGISTRO_CONCLUIDO` (REQ11b) | relatorios-api, ao concluir o registro | derivado do `registroId` | `usuarioId` do dono | `{ registroId, url, titulo, concluidoEm, tipoCarimbo, hashManifesto }`; o e-mail traz o link `WEB_URL/registros/:id` |
+| `REGISTRO_FALHOU` | captura-worker, no consumidor da `captura-dlq` | derivado do `solicitacaoId` | `usuarioId` do dono | `{ solicitacaoId, url, titulo, motivo }`; o e-mail resume o motivo e avisa que o crédito foi devolvido |
+| `RECUPERACAO_SENHA` (REQ02) | contas-api | aleatório (`randomUUID()`) | `email` direto, sem `usuarioId` | `{ link }`; o e-mail diz que o link vale 30 minutos |
 
 ## 5. Autenticação e formato de erro
 
@@ -128,10 +160,11 @@ A validação fica na biblioteca `compartilhado` (pacote "autorização" da Figu
 | `evidencia` | `arquivos` | `id`, `evidencia_id`, `nome`, `tipo`, `sha256`, `tamanho_bytes`, `chave` |
 | `relatorios` (relatorios-api) | `registros` | `id`, `solicitacao_id` (único), `user_id`, `reserva_id`, `url`, `titulo`, `inicio`, `fim`, `evidencia_id`, `manifesto_sha256`, `carimbo_fonte`, `carimbo_horario`, `criado_em`; somente inclusão |
 | `relatorios` | `registro_arquivos` | `id`, `registro_id`, `nome`, `tipo`, `sha256`, `tamanho_bytes`, `chave`; cópia dos arquivos do pacote selado, para o REQ13 não depender da evidencia-api |
+| `notificacoes` (notificacoes-worker) | `enviadas` | `evento_id` (PK), `tipo`, `enviado_em`; um registro por e-mail enviado (idempotência) |
 | `compartilhado` (biblioteca) | `tokens_revogados` | `jti` (PK), `expira_em` |
 | `compartilhado` (biblioteca) | `trilha_auditoria` | `id`, `user_id`, `acao`, `entidade_id`, `dados` (JSON), `hash_anterior`, `hash` (único), `criado_em`; somente inclusão |
 
 **Acesso ao banco, como está implementado:**
 
-- **contas-api, creditos-api e registro-api:** driver `pg` com a classe base `BancoPostgres` (`libs/infra`). Cada serviço cria o próprio esquema ao subir, com `CREATE ... IF NOT EXISTS` (DDL no `*-database.service.ts` de cada um).
+- **contas-api, creditos-api, registro-api e notificacoes-worker:** driver `pg` com a classe base `BancoPostgres` (`libs/infra`). Cada serviço cria o próprio esquema ao subir, com `CREATE ... IF NOT EXISTS` (DDL no `*-database.service.ts` de cada um).
 - **relatorios-api:** Prisma 6, com `apps/relatorios-api/prisma/schema.prisma` e migrações versionadas em `apps/relatorios-api/prisma/migrations`, aplicadas ao subir o contêiner (`infra/docker/iniciar.sh`). Usa `DATABASE_URL_RELATORIOS` (terminada em `?schema=relatorios`), para a tabela `_prisma_migrations` ficar no próprio esquema. Para consultar `compartilhado.tokens_revogados` (logout), usa o mesmo `BancoPostgres` + `PostgresTokensRevogados` dos outros serviços.
