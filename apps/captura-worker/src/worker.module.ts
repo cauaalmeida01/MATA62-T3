@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { RegistroDatabaseService } from '@app/infra';
+import { PUBLICADOR_NOTIFICACAO, RegistroDatabaseService, SqsPublicadorNotificacao } from '@app/infra';
 import {
+  AvisarFalhaRegistro,
   ProcessarCapturaUseCase,
   ProcessarDlqUseCase,
   ReconciliarSolicitacoesTravadasUseCase,
@@ -38,6 +39,7 @@ import {
     HttpSimplesMotorCaptura,
     ProcessarCapturaUseCase,
     ProcessarDlqUseCase,
+    AvisarFalhaRegistro,
     ReconciliarSolicitacoesTravadasUseCase,
     SqsCapturaConsumer,
     SqsDlqConsumer,
@@ -76,6 +78,10 @@ import {
     {
       provide: CREDITOS_WORKER_CLIENT,
       useClass: HttpCreditosWorkerClient,
+    },
+    {
+      provide: PUBLICADOR_NOTIFICACAO,
+      useFactory: () => new SqsPublicadorNotificacao(),
     },
   ],
 })

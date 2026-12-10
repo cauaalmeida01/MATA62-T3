@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   CREDITOS_WORKER_CLIENT,
   ICreditosClient,
@@ -6,6 +6,7 @@ import {
   MensagemFilaCapturaV1,
   SOLICITACAO_WORKER_REPOSITORY,
 } from '../dominio';
+import { AvisarFalhaRegistro } from './avisar-falha-registro';
 
 @Injectable()
 export class ProcessarDlqUseCase {
@@ -16,6 +17,7 @@ export class ProcessarDlqUseCase {
     private readonly solicitacaoRepository: ISolicitacaoWorkerRepository,
     @Inject(CREDITOS_WORKER_CLIENT)
     private readonly creditosClient: ICreditosClient,
+    @Optional() private readonly avisoFalha?: AvisarFalhaRegistro,
   ) {}
 
   async executar(mensagem: MensagemFilaCapturaV1): Promise<void> {
@@ -35,6 +37,7 @@ export class ProcessarDlqUseCase {
 
     await this.creditosClient.liberarReserva(mensagem.reservaId, motivoFinal);
     await this.solicitacaoRepository.marcarFalhou(mensagem.solicitacaoId, motivoFinal);
+    await this.avisoFalha?.avisar(mensagem, motivoFinal);
 
     this.logger.log(
       `Solicitação ${mensagem.solicitacaoId} marcada como FALHOU e reserva ${mensagem.reservaId} liberada via DLQ`,
