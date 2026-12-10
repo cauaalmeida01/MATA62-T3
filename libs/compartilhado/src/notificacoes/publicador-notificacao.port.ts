@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto';
  * porta. Quem publica não conhece SQS nem SMTP: o notificacoes-worker consome a fila,
  * escolhe o modelo pelo `tipo` e envia.
  *
+ * A implementação com SQS fica em libs/infra (SqsPublicadorNotificacao).
+ *
  * Exemplo (recuperação de senha, com e-mail direto e sem usuarioId):
  *
  *   await publicador.publicar({

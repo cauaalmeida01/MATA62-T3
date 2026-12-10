@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { PUBLICADOR_NOTIFICACAO, RegistroDatabaseService, SqsPublicadorNotificacao } from '@app/infra';
+import { PUBLICADOR_NOTIFICACAO } from '@app/compartilhado';
+import { RegistroDatabaseService, SqsPublicadorNotificacao } from '@app/infra';
 import {
   AvisarFalhaRegistro,
   ProcessarCapturaUseCase,

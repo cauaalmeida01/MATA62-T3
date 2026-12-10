@@ -1,5 +1,5 @@
 import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
-import { EventoNotificacao, IPublicadorNotificacao, TIPOS_NOTIFICACAO } from './publicador-notificacao.port';
+import { EventoNotificacao, IPublicadorNotificacao, TIPOS_NOTIFICACAO } from '@app/compartilhado';
 
 export interface OpcoesSqsPublicadorNotificacao {
   filaUrl?: string;

@@ -5,3 +5,4 @@ export * from './bootstrap';
 export * from './erros/erros-dominio';
 export * from './erros/filtro-erros-dominio';
 export * from './health/health.module';
+export * from './notificacoes';
