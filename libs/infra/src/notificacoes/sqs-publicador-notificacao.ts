@@ -25,6 +25,10 @@ export class SqsPublicadorNotificacao implements IPublicadorNotificacao {
       new SQSClient({
         endpoint: process.env.SQS_ENDPOINT ?? 'http://elasticmq:9324',
         region: process.env.SQS_REGION ?? 'elasticmq',
+        // Quem publica costuma estar no meio de uma requisição (ex.: conclusão do registro):
+        // uma fila travada não pode segurá-la. Estoura em poucos segundos e quem chama decide.
+        requestHandler: { connectionTimeout: 2_000, requestTimeout: 3_000 },
+        maxAttempts: 2,
         credentials: {
           accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? 'x',
           secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? 'x',
