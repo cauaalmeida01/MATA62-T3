@@ -6,6 +6,7 @@
 # RustFS (console S3):      http://localhost:9001
 # Mailpit (e-mails):        http://localhost:8025
 # ElasticMQ (estatísticas): http://localhost:9325
+# notificacoes-worker: sem porta; os e-mails aparecem no Mailpit
 #
 # Equivalências (desvios pendentes de ADR, ver docs/desvios-pendentes.md):
 #   RDS PostgreSQL -> postgres | SQS + DLQ -> elasticmq | S3 Object Lock -> rustfs
@@ -40,7 +41,8 @@ services:
       interval: 3s
       retries: 20
 
-  # Fila de captura com DLQ após 3 recebimentos (ADR-002 e ADR-004 do T2).
+  # Filas de captura e de notificações, cada uma com DLQ após 3 recebimentos
+  # (ADR-002 e ADR-004 do T2; ADR-016).
   elasticmq:
     image: softwaremill/elasticmq-native
     ports:
@@ -167,6 +169,26 @@ services:
       PORT: "3000"
     ports:
       - "3005:3000"
+
+  # Serviço Notificações (comp. 08 Notificação por E-mail): consome a fila notificacoes
+  # e envia pelo Mailpit. Busca nome e e-mail na contas-api (rota interna).
+  notificacoes-worker:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: notificacoes-worker
+    environment:
+      SERVICO: notificacoes-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticmq:
+        condition: service_started
+      mailpit:
+        condition: service_started
+      contas-api:
+        condition: service_started
 
   # Porta de entrada (no T2: Application Load Balancer). Só expõe as rotas
   # públicas; /api/internal/* e o evidencia-api ficam fora.
