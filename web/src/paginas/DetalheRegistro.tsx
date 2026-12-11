@@ -1,5 +1,6 @@
 import { ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ArquivoRegistro } from '../api/tipos';
 import {
   Cabecalho,
   Cartao,
@@ -11,10 +12,20 @@ import {
   textoCarimbo,
   useCarregar,
 } from '../componentes/base';
-import { IconeAlerta, IconeCamera, IconeEscudo } from '../componentes/icones';
+import { IconeAlerta, IconeCamera, IconeEscudo, IconeVideo } from '../componentes/icones';
 import { useSessao } from '../sessao';
 
-const TIPOS_ARQUIVO: Record<string, string> = { TELA: 'Imagem', HAR: 'Tráfego de rede (HAR)', MANIFESTO: 'Manifesto' };
+const TIPOS_ARQUIVO: Record<string, string> = {
+  TELA: 'Imagem',
+  VIDEO: 'Vídeo (WebM)',
+  HAR: 'Tráfego de rede (HAR)',
+  HTML: 'HTML',
+  MANIFESTO: 'Manifesto',
+};
+
+function ehVideo(arquivo: ArquivoRegistro): boolean {
+  return arquivo.tipo === 'VIDEO' || arquivo.mimeType?.toLowerCase() === 'video/webm';
+}
 
 /** REQ13 — Detalhes do registro: informações, arquivos com hashes e dados da selagem. */
 export function DetalheRegistro() {
@@ -41,6 +52,7 @@ export function DetalheRegistro() {
   }
 
   const imagens = r.arquivos.filter((a) => a.tipo === 'TELA').length;
+  const videos = r.arquivos.filter(ehVideo);
   const localSemTerceiro = r.carimbo.fonte === 'RELOGIO_LOCAL';
 
   return (
@@ -66,10 +78,21 @@ export function DetalheRegistro() {
 
         <Cartao className="p-6">
           <h2 className="text-lg font-bold">Dados registrados</h2>
-          <div className="mt-4 flex items-center gap-4 rounded-lg bg-cabecalho-tabela px-4 py-3 sm:max-w-[260px]">
-            <IconeCamera className="text-apagado" />
-            <span className="text-2xl font-bold">{imagens}</span>
-            <span className="text-sm text-apagado">{imagens === 1 ? 'imagem capturada' : 'imagens capturadas'}</span>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {(imagens > 0 || videos.length === 0) && (
+              <div className="flex items-center gap-4 rounded-lg bg-cabecalho-tabela px-4 py-3 sm:min-w-[240px]">
+                <IconeCamera className="text-apagado" />
+                <span className="text-2xl font-bold">{imagens}</span>
+                <span className="text-sm text-apagado">{imagens === 1 ? 'imagem capturada' : 'imagens capturadas'}</span>
+              </div>
+            )}
+            {videos.length > 0 && (
+              <div className="flex items-center gap-4 rounded-lg bg-cabecalho-tabela px-4 py-3 sm:min-w-[240px]">
+                <IconeVideo className="text-apagado" />
+                <span className="text-2xl font-bold">{videos.length}</span>
+                <span className="text-sm text-apagado">{videos.length === 1 ? 'vídeo capturado' : 'vídeos capturados'}</span>
+              </div>
+            )}
           </div>
           <p className="mt-4 text-sm text-apagado">Site navegado</p>
           <a href={r.url} target="_blank" rel="noreferrer noopener" className="mt-0.5 block break-all text-sm font-semibold hover:underline">
@@ -77,6 +100,32 @@ export function DetalheRegistro() {
           </a>
         </Cartao>
       </div>
+
+      {videos.length > 0 && (
+        <Cartao className="mt-6 p-6">
+          <div className="flex items-center gap-2">
+            <IconeVideo className="text-marinho" />
+            <h2 className="text-lg font-bold">{videos.length === 1 ? 'Vídeo capturado' : 'Vídeos capturados'}</h2>
+          </div>
+          <div className="mt-4 space-y-4">
+            {videos.map((arquivo) => {
+              const urlVideo = api.urlArquivoRegistro(r.id, arquivo);
+              return (
+                <div key={arquivo.nome} className="overflow-hidden rounded-lg border border-borda bg-cabecalho-tabela">
+                  <video controls preload="metadata" className="block max-h-[540px] w-full bg-black">
+                    <source src={urlVideo} type={arquivo.mimeType ?? 'video/webm'} />
+                    Seu navegador não suporta a reprodução de vídeo HTML5.
+                  </video>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borda px-4 py-2.5 text-xs text-apagado">
+                    <span className="font-semibold text-texto">{arquivo.nome}</span>
+                    <span>{formatarTamanho(arquivo.tamanhoBytes)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Cartao>
+      )}
 
       <Cartao className="mt-6 overflow-hidden">
         <h2 className="px-6 pb-3 pt-5 text-lg font-bold">Arquivos</h2>
