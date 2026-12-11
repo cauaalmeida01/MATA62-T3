@@ -1,6 +1,8 @@
 import { RegraDeNegocioViolada } from '@app/compartilhado';
 
-export type ModoCaptura = 'TELA';
+export const MODOS_CAPTURA = ['TELA', 'VIDEO'] as const;
+
+export type ModoCaptura = (typeof MODOS_CAPTURA)[number];
 
 export type StatusSolicitacao = 'PENDENTE' | 'PROCESSANDO' | 'CONCLUIDA' | 'FALHOU';
 
@@ -28,7 +30,7 @@ export interface CriarNovaSolicitacaoProps {
 }
 
 /**
- * Entidade de domínio que representa uma linha em `registro.solicitacoes` (REQ08).
+ * Entidade de domínio que representa uma linha em `registro.solicitacoes` (REQ08, REQ09).
  */
 export class SolicitacaoRegistro {
   readonly id: string;
@@ -55,8 +57,10 @@ export class SolicitacaoRegistro {
     if (!props.titulo?.trim()) {
       throw new RegraDeNegocioViolada('Título da solicitação é obrigatório');
     }
-    if (props.modo !== 'TELA') {
-      throw new RegraDeNegocioViolada('Modo de captura inválido; apenas TELA é suportado');
+    if (!MODOS_CAPTURA.includes(props.modo)) {
+      throw new RegraDeNegocioViolada(
+        'Modo de captura inválido; apenas TELA ou VIDEO são suportados',
+      );
     }
     if (!props.reservaId?.trim()) {
       throw new RegraDeNegocioViolada('ID da reserva de crédito é obrigatório');

@@ -1,21 +1,39 @@
-import { ExecutionContext } from '@nestjs/common';
+import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
+import { ExecutionContext, INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import {
   AcessoNegado,
   CreditosInsuficientes,
+  FiltroErrosDominio,
   RecursoNaoEncontrado,
   RegraDeNegocioViolada,
 } from '@app/compartilhado';
+import { RegistroDatabaseService } from '@app/infra';
 import { ConsultarSolicitacaoUseCase, CriarSolicitacaoUseCase } from './aplicacao';
-import { assinarJwtHs256, JwtAuthGuard, verificarJwtHs256 } from './apresentacao';
 import {
+  assinarJwtHs256,
+  JwtAuthGuard,
+  SolicitacoesController,
+  verificarJwtHs256,
+} from './apresentacao';
+import {
+  CREDITOS_CLIENT,
+  FILA_CAPTURA_PUBLISHER,
   ICreditosClient,
   IFilaCapturaPublisher,
   ISolicitacaoRepository,
   IValidadorUrlSegura,
+  ModoCaptura,
+  SOLICITACAO_REPOSITORY,
   SolicitacaoRegistro,
   UrlInvalidaOuBloqueadaError,
+  VALIDADOR_URL_SEGURA,
 } from './dominio';
-import { DnsValidadorUrlSegura } from './infra';
+import {
+  DnsValidadorUrlSegura,
+  PostgresSolicitacaoRepository,
+  SqsFilaCapturaPublisher,
+} from './infra';
 
 describe('SolicitacaoRegistro (Entidade de Domínio)', () => {
   it('cria uma nova solicitação com status PENDENTE e transiciona corretamente', () => {
@@ -57,6 +75,36 @@ describe('SolicitacaoRegistro (Entidade de Domínio)', () => {
     expect(solicitacao.ultimoErro).toBe('Timeout na página');
     expect(() => solicitacao.concluir()).toThrow(RegraDeNegocioViolada);
   });
+
+  it('cria uma nova solicitação com modo VIDEO', () => {
+    const solicitacao = SolicitacaoRegistro.criarNova({
+      id: '11111111-1111-4111-8111-111111111111',
+      userId: '22222222-2222-4222-8222-222222222222',
+      url: 'https://exemplo.com/video',
+      titulo: 'Vídeo probatório',
+      modo: 'VIDEO',
+      reservaId: '33333333-3333-4333-8333-333333333333',
+    });
+
+    expect(solicitacao.modo).toBe('VIDEO');
+    expect(solicitacao.status).toBe('PENDENTE');
+  });
+
+  it.each(['AUDIO', 'video', 'tela', '', 'PDF'])(
+    'rejeita modo de captura inválido no domínio: %s',
+    (modoInvalido) => {
+      expect(() =>
+        SolicitacaoRegistro.criarNova({
+          id: '11111111-1111-4111-8111-111111111111',
+          userId: '22222222-2222-4222-8222-222222222222',
+          url: 'https://exemplo.com/post',
+          titulo: 'Post',
+          modo: modoInvalido as ModoCaptura,
+          reservaId: '33333333-3333-4333-8333-333333333333',
+        }),
+      ).toThrow(RegraDeNegocioViolada);
+    },
+  );
 });
 
 describe('DnsValidadorUrlSegura (Política Anti-SSRF)', () => {
@@ -179,6 +227,36 @@ describe('CriarSolicitacaoUseCase e ConsultarSolicitacaoUseCase', () => {
     });
     expect(consulta.status).toBe('PENDENTE');
     expect(consulta.url).toBe('https://exemplo.com/post');
+    expect(consulta.modo).toBe('TELA');
+  });
+
+  it('cria solicitação em modo VIDEO, persiste e publica mensagem v1 com modo VIDEO na fila', async () => {
+    const resultado = await criarUseCase.executar({
+      userId: '22222222-2222-4222-8222-222222222222',
+      url: 'https://exemplo.com/pagina-dinamica',
+      titulo: 'Captura em vídeo',
+      modo: 'VIDEO',
+    });
+
+    expect(resultado.status).toBe('PENDENTE');
+    expect(filaPublisher.publicarSolicitacao).toHaveBeenCalledWith(
+      expect.objectContaining({
+        versao: 1,
+        solicitacaoId: resultado.solicitacaoId,
+        reservaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        userId: '22222222-2222-4222-8222-222222222222',
+        url: 'https://exemplo.com/pagina-dinamica',
+        titulo: 'Captura em vídeo',
+        modo: 'VIDEO',
+      }),
+    );
+
+    const consulta = await consultarUseCase.executar({
+      solicitacaoId: resultado.solicitacaoId,
+      userIdAutenticado: '22222222-2222-4222-8222-222222222222',
+    });
+    expect(consulta.modo).toBe('VIDEO');
+    expect(consulta.status).toBe('PENDENTE');
   });
 
   it('não reserva crédito se a validação anti-SSRF bloquear a URL', async () => {
@@ -294,5 +372,212 @@ describe('JwtAuthGuard', () => {
       jti: 'jti-456',
       tipo: 'ADVOGADO',
     });
+  });
+});
+
+describe('SqsFilaCapturaPublisher e PostgresSolicitacaoRepository (modo VIDEO)', () => {
+  it('publica payload JSON com modo VIDEO na fila captura do ElasticMQ', async () => {
+    const send = jest.fn().mockResolvedValue({});
+    const publisher = new SqsFilaCapturaPublisher({ send } as unknown as SQSClient);
+
+    await publisher.publicarSolicitacao({
+      versao: 1,
+      solicitacaoId: '11111111-1111-4111-8111-111111111111',
+      reservaId: '33333333-3333-4333-8333-333333333333',
+      userId: '22222222-2222-4222-8222-222222222222',
+      url: 'https://exemplo.com/video',
+      titulo: 'Registro em vídeo',
+      modo: 'VIDEO',
+      solicitadoEm: '2026-11-12T13:00:00.000Z',
+    });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const comando = send.mock.calls[0][0] as SendMessageCommand;
+    expect(comando).toBeInstanceOf(SendMessageCommand);
+    expect(JSON.parse(comando.input.MessageBody ?? '{}')).toEqual({
+      versao: 1,
+      solicitacaoId: '11111111-1111-4111-8111-111111111111',
+      reservaId: '33333333-3333-4333-8333-333333333333',
+      userId: '22222222-2222-4222-8222-222222222222',
+      url: 'https://exemplo.com/video',
+      titulo: 'Registro em vídeo',
+      modo: 'VIDEO',
+      solicitadoEm: '2026-11-12T13:00:00.000Z',
+    });
+  });
+
+  it('persiste e recupera solicitação em modo VIDEO no PostgresSolicitacaoRepository', async () => {
+    const agora = new Date('2026-11-12T13:00:00.000Z');
+    const solicitacao = SolicitacaoRegistro.criarNova({
+      id: '11111111-1111-4111-8111-111111111111',
+      userId: '22222222-2222-4222-8222-222222222222',
+      url: 'https://exemplo.com/video',
+      titulo: 'Registro em vídeo',
+      modo: 'VIDEO',
+      reservaId: '33333333-3333-4333-8333-333333333333',
+      agora,
+    });
+
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [
+          {
+            id: solicitacao.id,
+            user_id: solicitacao.userId,
+            url: solicitacao.url,
+            titulo: solicitacao.titulo,
+            modo: 'VIDEO',
+            status: 'PENDENTE',
+            reserva_id: solicitacao.reservaId,
+            ultimo_erro: null,
+            criada_em: agora.toISOString(),
+            atualizada_em: agora.toISOString(),
+          },
+        ],
+      });
+
+    const repo = new PostgresSolicitacaoRepository({ query } as unknown as RegistroDatabaseService);
+    await repo.criar(solicitacao);
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('INSERT INTO registro.solicitacoes'),
+      expect.arrayContaining(['VIDEO']),
+    );
+
+    const encontrada = await repo.buscarPorId(solicitacao.id);
+    expect(encontrada).not.toBeNull();
+    expect(encontrada?.modo).toBe('VIDEO');
+  });
+});
+
+describe('POST /api/solicitacoes (validação HTTP de modo)', () => {
+  const segredo = 'segredo-teste-http';
+  let app: INestApplication;
+  let baseUrl: string;
+  let filaPublisher: jest.Mocked<IFilaCapturaPublisher>;
+  let creditosClient: jest.Mocked<ICreditosClient>;
+  let repositorio: jest.Mocked<ISolicitacaoRepository>;
+
+  beforeAll(() => {
+    process.env.JWT_SECRET = segredo;
+  });
+
+  beforeEach(async () => {
+    const memoria = new Map<string, SolicitacaoRegistro>();
+    creditosClient = {
+      reservarCredito: jest.fn().mockResolvedValue({
+        reservaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      }),
+      liberarReserva: jest.fn().mockResolvedValue(undefined),
+    };
+    repositorio = {
+      criar: jest.fn(async (s) => {
+        memoria.set(s.id, s);
+      }),
+      buscarPorId: jest.fn(async (id) => memoria.get(id) ?? null),
+      atualizarStatus: jest.fn().mockResolvedValue(undefined),
+      listarPendentesTravadas: jest.fn().mockResolvedValue([]),
+    };
+    filaPublisher = {
+      publicarSolicitacao: jest.fn().mockResolvedValue(undefined),
+    };
+
+    const modulo = await Test.createTestingModule({
+      controllers: [SolicitacoesController],
+      providers: [
+        JwtAuthGuard,
+        CriarSolicitacaoUseCase,
+        ConsultarSolicitacaoUseCase,
+        {
+          provide: VALIDADOR_URL_SEGURA,
+          useValue: { validar: jest.fn().mockResolvedValue(undefined) },
+        },
+        { provide: CREDITOS_CLIENT, useValue: creditosClient },
+        { provide: SOLICITACAO_REPOSITORY, useValue: repositorio },
+        { provide: FILA_CAPTURA_PUBLISHER, useValue: filaPublisher },
+      ],
+    }).compile();
+
+    app = modulo.createNestApplication({ logger: false });
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    app.useGlobalFilters(new FiltroErrosDominio());
+    await app.listen(0);
+    baseUrl = `${await app.getUrl()}/api`.replace('[::1]', 'localhost');
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  const criarToken = () =>
+    assinarJwtHs256(
+      {
+        sub: '22222222-2222-4222-8222-222222222222',
+        jti: 'jti-http-test',
+        tipo: 'COMUM',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      },
+      segredo,
+    );
+
+  const postarSolicitacao = (corpo: Record<string, unknown>) =>
+    fetch(`${baseUrl}/solicitacoes`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${criarToken()}`,
+      },
+      body: JSON.stringify(corpo),
+    });
+
+  it('aceita modo VIDEO e retorna 202 publicando modo VIDEO na fila', async () => {
+    const resposta = await postarSolicitacao({
+      url: 'https://exemplo.com/pagina-video',
+      titulo: 'Registro em vídeo',
+      modo: 'VIDEO',
+    });
+
+    expect(resposta.status).toBe(202);
+    const corpo = (await resposta.json()) as { solicitacaoId: string; status: string };
+    expect(corpo.status).toBe('PENDENTE');
+    expect(filaPublisher.publicarSolicitacao).toHaveBeenCalledWith(
+      expect.objectContaining({
+        solicitacaoId: corpo.solicitacaoId,
+        modo: 'VIDEO',
+      }),
+    );
+  });
+
+  it.each([
+    ['AUDIO'],
+    ['video'],
+    ['tela'],
+    [''],
+    [null],
+    [undefined],
+    [123],
+  ])('recusa modo inválido (%p) com HTTP 400 DADOS_INVALIDOS', async (modoInvalido) => {
+    const payload: Record<string, unknown> = {
+      url: 'https://exemplo.com/post',
+      titulo: 'Post',
+    };
+    if (modoInvalido !== undefined) {
+      payload.modo = modoInvalido;
+    }
+
+    const resposta = await postarSolicitacao(payload);
+
+    expect(resposta.status).toBe(400);
+    const corpo = (await resposta.json()) as { erro: { codigo: string; mensagem: string } };
+    expect(corpo.erro.codigo).toBe('DADOS_INVALIDOS');
+    expect(creditosClient.reservarCredito).not.toHaveBeenCalled();
+    expect(repositorio.criar).not.toHaveBeenCalled();
+    expect(filaPublisher.publicarSolicitacao).not.toHaveBeenCalled();
   });
 });
