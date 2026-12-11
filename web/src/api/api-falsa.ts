@@ -1,4 +1,4 @@
-import { ErroApi, RegistroDetalhe, StatusSolicitacao, VeriditApi } from './tipos';
+import { ErroApi, ModoCaptura, RegistroDetalhe, StatusSolicitacao, VeriditApi } from './tipos';
 
 /**
  * API em memória para desenvolver o front sem o back (npm run dev:mock).
@@ -8,7 +8,7 @@ export function criarApiFalsa(): VeriditApi {
   const usuarios = new Map<string, { senha: string; creditos: number }>();
   const tokens = new Map<string, string>(); // token -> email
   const registros = new Map<string, RegistroDetalhe & { dono: string }>();
-  const solicitacoes = new Map<string, { dono: string; url: string; titulo: string; criadaEm: number }>();
+  const solicitacoes = new Map<string, { dono: string; url: string; titulo: string; modo: ModoCaptura; criadaEm: number }>();
 
   const espera = () => new Promise((r) => setTimeout(r, 250));
   const hash = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -38,10 +38,16 @@ export function criarApiFalsa(): VeriditApi {
         carimbo: { fonte: registros.size % 3 === 2 ? 'RELOGIO_LOCAL' : 'FREETSA', horario: agora.toISOString() },
         criadoEm: agora.toISOString(),
         manifestoSha256: hash(),
-        arquivos: [
-          { nome: 'tela-1.png', tipo: 'TELA', sha256: hash(), tamanhoBytes: 482_113 },
-          { nome: 'rede.har', tipo: 'HAR', sha256: hash(), tamanhoBytes: 1_204_558 },
-        ],
+        arquivos:
+          s.modo === 'VIDEO'
+            ? [
+                { nome: 'captura.webm', tipo: 'VIDEO', mimeType: 'video/webm', sha256: hash(), tamanhoBytes: 2_450_112 },
+                { nome: 'rede.har', tipo: 'HAR', sha256: hash(), tamanhoBytes: 1_204_558 },
+              ]
+            : [
+                { nome: 'tela-1.png', tipo: 'TELA', sha256: hash(), tamanhoBytes: 482_113 },
+                { nome: 'rede.har', tipo: 'HAR', sha256: hash(), tamanhoBytes: 1_204_558 },
+              ],
       });
     }
     return 'CONCLUIDA';
@@ -66,14 +72,14 @@ export function criarApiFalsa(): VeriditApi {
     async saldo(token) {
       return { disponivel: usuarios.get(dono(token))!.creditos, reservado: 0 };
     },
-    async solicitarRegistro(token, url, titulo) {
+    async solicitarRegistro(token, url, titulo, modo = 'TELA') {
       await espera();
       const email = dono(token);
       const usuario = usuarios.get(email)!;
       if (usuario.creditos < 1) throw new ErroApi(402, 'CREDITOS_INSUFICIENTES', 'Sem créditos disponíveis');
       usuario.creditos -= 1;
       const id = crypto.randomUUID();
-      solicitacoes.set(id, { dono: email, url, titulo, criadaEm: Date.now() });
+      solicitacoes.set(id, { dono: email, url, titulo, modo, criadaEm: Date.now() });
       return { solicitacaoId: id, status: 'PENDENTE' };
     },
     async statusSolicitacao(token, id) {
@@ -91,6 +97,9 @@ export function criarApiFalsa(): VeriditApi {
       const r = registros.get(id);
       if (!r || r.dono !== dono(token)) throw new ErroApi(404, 'NAO_ENCONTRADO', 'Registro não encontrado');
       return r;
+    },
+    urlArquivoRegistro(registroId, arquivo) {
+      return arquivo.url ?? `/api/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(arquivo.nome)}`;
     },
   };
 }

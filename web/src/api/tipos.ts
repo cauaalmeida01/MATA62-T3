@@ -1,6 +1,7 @@
 // Formatos das rotas públicas (docs/contratos.md, seção 2).
 
 export type TipoUsuario = 'ADVOGADO' | 'COMUM';
+export type ModoCaptura = 'TELA' | 'VIDEO';
 export type StatusSolicitacao = 'PENDENTE' | 'PROCESSANDO' | 'CONCLUIDA' | 'FALHOU';
 export type FonteCarimbo = 'FREETSA' | 'RELOGIO_LOCAL';
 
@@ -39,11 +40,20 @@ export interface RegistroResumo {
   criadoEm: string;
 }
 
+export interface ArquivoRegistro {
+  nome: string;
+  tipo: string;
+  sha256: string;
+  tamanhoBytes: number;
+  mimeType?: string;
+  url?: string;
+}
+
 export interface RegistroDetalhe extends RegistroResumo {
   solicitacaoId: string;
   evidenciaId: string;
   manifestoSha256: string;
-  arquivos: { nome: string; tipo: string; sha256: string; tamanhoBytes: number }[];
+  arquivos: ArquivoRegistro[];
 }
 
 /** Erro no formato único dos serviços: { erro: { codigo, mensagem } }. */
@@ -66,8 +76,9 @@ export interface VeriditApi {
   entrar(email: string, senha: string): Promise<Sessao>;
   sair(token: string): Promise<void>;
   saldo(token: string): Promise<Saldo>;
-  solicitarRegistro(token: string, url: string, titulo: string): Promise<Solicitacao>;
+  solicitarRegistro(token: string, url: string, titulo: string, modo: ModoCaptura): Promise<Solicitacao>;
   statusSolicitacao(token: string, id: string): Promise<Solicitacao>;
   listarRegistros(token: string): Promise<RegistroResumo[]>;
   detalharRegistro(token: string, id: string): Promise<RegistroDetalhe>;
+  urlArquivoRegistro(registroId: string, arquivo: ArquivoRegistro): string;
 }

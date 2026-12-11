@@ -1,14 +1,30 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ErroApi, StatusSolicitacao } from '../api/tipos';
+import { ErroApi, ModoCaptura, StatusSolicitacao } from '../api/tipos';
 import { Botao, Cabecalho, Campo, Cartao, classeBotao, Erro, Etiqueta, useCarregar } from '../componentes/base';
-import { IconeCamera, IconeCheck, IconeEscudo, IconeGirar, IconeGlobo, IconeMoedas, IconeSeta } from '../componentes/icones';
+import { IconeCamera, IconeCheck, IconeEscudo, IconeGirar, IconeGlobo, IconeMoedas, IconeSeta, IconeVideo } from '../componentes/icones';
 import { useSessao } from '../sessao';
 
-/** REQ08 — Iniciar registro (captura de tela). Depois acompanha a solicitação até a conclusão (REQ11). */
+const MODOS_CAPTURA: { valor: ModoCaptura; titulo: string; descricao: string; icone: ReactNode }[] = [
+  {
+    valor: 'TELA',
+    titulo: 'Tela (Screenshot)',
+    descricao: 'Imagem da página no estado atual.',
+    icone: <IconeCamera />,
+  },
+  {
+    valor: 'VIDEO',
+    titulo: 'Vídeo',
+    descricao: 'Gravação em vídeo da navegação na página.',
+    icone: <IconeVideo />,
+  },
+];
+
+/** REQ08 / REQ09 — Iniciar registro (captura de tela ou vídeo). Depois acompanha a solicitação até a conclusão (REQ11). */
 export function NovoRegistro() {
   const { api, token, saldoMudou } = useSessao();
   const { dados: saldo } = useCarregar((t) => api.saldo(t), []);
+  const [modo, setModo] = useState<ModoCaptura>('TELA');
   const [solicitacao, setSolicitacao] = useState<{ id: string; titulo: string; status: StatusSolicitacao } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
@@ -24,7 +40,7 @@ export function NovoRegistro() {
     setCarregando(true);
     setErro(null);
     try {
-      const s = await api.solicitarRegistro(token!, String(f.get('url')).trim(), titulo);
+      const s = await api.solicitarRegistro(token!, String(f.get('url')).trim(), titulo, modo);
       setSolicitacao({ id: s.solicitacaoId, titulo, status: s.status });
       saldoMudou();
     } catch (falha) {
@@ -50,19 +66,43 @@ export function NovoRegistro() {
             <Campo rotulo="Endereço do site" name="url" type="url" placeholder="https://www.exemplo.com.br/publicacao/12345" required icone={<IconeGlobo />} />
             <Campo rotulo="Título do registro" name="titulo" required ajuda="Usado na listagem e nos detalhes do registro." />
 
-            <div>
-              <p className="text-sm font-medium">O que será registrado</p>
-              <div className="mt-1.5 flex items-start gap-4 rounded-lg border border-laranja bg-laranja-claro p-4 sm:max-w-sm">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-laranja text-white">
-                  <IconeCamera />
-                </span>
-                <div>
-                  <p className="font-semibold">Captura de tela</p>
-                  <p className="mt-1 text-sm text-texto/75">Imagem da página no estado atual.</p>
-                  <p className="mt-2 text-sm font-semibold text-laranja">1 crédito</p>
-                </div>
+            <fieldset>
+              <legend className="text-sm font-medium">O que será registrado</legend>
+              <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
+                {MODOS_CAPTURA.map((opcao) => {
+                  const selecionado = modo === opcao.valor;
+                  return (
+                    <label
+                      key={opcao.valor}
+                      className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-colors focus-within:ring-2 focus-within:ring-laranja focus-within:ring-offset-2 ${
+                        selecionado ? 'border-laranja bg-laranja-claro' : 'border-borda bg-white hover:border-marinho/40'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="modo"
+                        value={opcao.valor}
+                        checked={selecionado}
+                        onChange={() => setModo(opcao.valor)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                          selecionado ? 'bg-laranja text-white' : 'bg-cabecalho-tabela text-apagado'
+                        }`}
+                      >
+                        {opcao.icone}
+                      </span>
+                      <div>
+                        <p className="font-semibold">{opcao.titulo}</p>
+                        <p className="mt-1 text-sm text-texto/75">{opcao.descricao}</p>
+                        <p className={`mt-2 text-sm font-semibold ${selecionado ? 'text-laranja' : 'text-apagado'}`}>1 crédito</p>
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
-            </div>
+            </fieldset>
 
             <div className="flex gap-3 rounded-lg bg-cabecalho-tabela p-4 text-sm">
               <IconeEscudo className="mt-0.5 shrink-0 text-marinho" />
