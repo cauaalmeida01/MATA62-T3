@@ -10,13 +10,13 @@ import {
   IArmazenamentoEvidencia,
   ICarimbadorTempo,
   IEvidenciaRepository,
+  limiteUploadEvidenciaBytes,
   MetadadosEvidencia,
   PacoteSelado,
   TipoArquivo,
 } from '../dominio';
 
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const TAMANHO_MAXIMO = 25 * 1024 * 1024;
 const MAX_ARQUIVOS = 10;
 
 export function hashSha256(bytes: Buffer | string): string {
@@ -26,6 +26,7 @@ export function hashSha256(bytes: Buffer | string): string {
 function tipoPorArquivo(nome: string, mime: string): TipoArquivo {
   const tipos: { [extensao: string]: { tipo: TipoArquivo; mimes: string[] } } = {
     '.png': { tipo: 'TELA', mimes: ['image/png'] },
+    '.webm': { tipo: 'VIDEO', mimes: ['video/webm'] },
     '.har': { tipo: 'HAR', mimes: ['application/json', 'application/octet-stream'] },
     '.html': { tipo: 'HTML', mimes: ['text/html', 'application/octet-stream'] },
   };
@@ -128,13 +129,14 @@ export class SelarEvidenciaUseCase {
     if (!Array.isArray(arquivos) || arquivos.length === 0 || arquivos.length > MAX_ARQUIVOS) {
       throw new RegraDeNegocioViolada('Quantidade de arquivos inválida');
     }
+    const limiteBytes = limiteUploadEvidenciaBytes();
     const nomes = new Set<string>();
     for (const arquivo of arquivos) {
       if (!arquivo || typeof arquivo.nome !== 'string' ||
           !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(arquivo.nome) ||
           arquivo.nome.includes('..') || nomes.has(arquivo.nome.toLowerCase()) ||
           !Buffer.isBuffer(arquivo.conteudo) || arquivo.conteudo.length === 0 ||
-          arquivo.conteudo.length > TAMANHO_MAXIMO) {
+          arquivo.conteudo.length > limiteBytes) {
         throw new RegraDeNegocioViolada('Arquivo inválido, duplicado, vazio ou acima do limite');
       }
       tipoPorArquivo(arquivo.nome, arquivo.mimeType);

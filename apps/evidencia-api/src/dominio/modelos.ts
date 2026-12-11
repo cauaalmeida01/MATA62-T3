@@ -7,7 +7,15 @@ export interface MetadadosEvidencia {
   fim: string;
 }
 
-export type TipoArquivo = 'TELA' | 'HAR' | 'HTML';
+export type TipoArquivo = 'TELA' | 'VIDEO' | 'HAR' | 'HTML';
+
+export const LIMITE_UPLOAD_PADRAO_MB = 50;
+
+export function limiteUploadEvidenciaBytes(): number {
+  const mb = Number(process.env.EVIDENCIA_MAX_UPLOAD_MB);
+  const valido = Number.isFinite(mb) && mb > 0 ? mb : LIMITE_UPLOAD_PADRAO_MB;
+  return Math.floor(valido * 1024 * 1024);
+}
 
 export interface ArquivoRecebido {
   nome: string;

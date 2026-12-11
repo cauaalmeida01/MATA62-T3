@@ -4,7 +4,7 @@ import { SelarEvidenciaUseCase, serializarManifesto } from './aplicacao/selar-ev
 import { EvidenciasController } from './apresentacao/evidencias.controller';
 import {
   ArquivoRecebido, CarimboTempo, IArmazenamentoEvidencia, ICarimbadorTempo,
-  IEvidenciaRepository, MetadadosEvidencia, PacoteSelado,
+  IEvidenciaRepository, limiteUploadEvidenciaBytes, MetadadosEvidencia, PacoteSelado,
 } from './dominio';
 import { Rfc3161Carimbador, criarConsultaRfc3161, interpretarRespostaRfc3161 } from './infra/rfc3161-carimbador';
 import { S3ArmazenamentoAdapter } from './infra/s3-armazenamento.adapter';
@@ -76,6 +76,62 @@ describe('Serviço Evidência: selagem', () => {
     armazenamento.gravar.mockRejectedValueOnce(new Error('S3 offline'));
     await expect(casoDeUso.executar(metadados, arquivos)).rejects.toThrow('S3 offline');
     expect(repo.salvar).not.toHaveBeenCalled();
+  });
+
+  it('aceita arquivo de vídeo .webm com MIME video/webm e classifica como VIDEO', async () => {
+    const { casoDeUso, armazenamento } = mocks();
+    const video: ArquivoRecebido = {
+      nome: 'captura.webm',
+      mimeType: 'video/webm',
+      conteudo: Buffer.from('webm-bytes-falso'),
+    };
+    const resposta = await casoDeUso.executar(metadados, [video, arquivos[1]]);
+    expect(resposta.arquivos.map((f) => f.tipo)).toEqual(['VIDEO', 'HAR']);
+    expect(armazenamento.gravar).toHaveBeenCalledWith(
+      `evidencias/${resposta.evidenciaId}/captura.webm`,
+      video.conteudo,
+      'video/webm',
+    );
+  });
+
+  it('rejeita vídeo .webm com MIME inválido e extensão .mp4', async () => {
+    const { casoDeUso } = mocks();
+    await expect(
+      casoDeUso.executar(metadados, [{ nome: 'captura.webm', mimeType: 'video/mp4', conteudo: Buffer.from('x') }]),
+    ).rejects.toThrow(RegraDeNegocioViolada);
+    await expect(
+      casoDeUso.executar(metadados, [{ nome: 'captura.mp4', mimeType: 'video/webm', conteudo: Buffer.from('x') }]),
+    ).rejects.toThrow(RegraDeNegocioViolada);
+  });
+
+  it('usa limite padrão de 50 MB e respeita EVIDENCIA_MAX_UPLOAD_MB', async () => {
+    const original = process.env.EVIDENCIA_MAX_UPLOAD_MB;
+    try {
+      delete process.env.EVIDENCIA_MAX_UPLOAD_MB;
+      expect(limiteUploadEvidenciaBytes()).toBe(50 * 1024 * 1024);
+
+      const { casoDeUso } = mocks();
+      const video26Mb: ArquivoRecebido = {
+        nome: 'captura.webm',
+        mimeType: 'video/webm',
+        conteudo: Buffer.alloc(26 * 1024 * 1024, 1),
+      };
+      const selado = await casoDeUso.executar(metadados, [video26Mb]);
+      expect(selado.arquivos[0].tipo).toBe('VIDEO');
+      expect(selado.arquivos[0].tamanhoBytes).toBe(26 * 1024 * 1024);
+
+      process.env.EVIDENCIA_MAX_UPLOAD_MB = '1';
+      expect(limiteUploadEvidenciaBytes()).toBe(1024 * 1024);
+      const { casoDeUso: casoLimiteMenor } = mocks();
+      await expect(
+        casoLimiteMenor.executar(metadados, [
+          { nome: 'captura.webm', mimeType: 'video/webm', conteudo: Buffer.alloc(1024 * 1024 + 1, 1) },
+        ]),
+      ).rejects.toThrow(RegraDeNegocioViolada);
+    } finally {
+      if (original === undefined) delete process.env.EVIDENCIA_MAX_UPLOAD_MB;
+      else process.env.EVIDENCIA_MAX_UPLOAD_MB = original;
+    }
   });
 });
 

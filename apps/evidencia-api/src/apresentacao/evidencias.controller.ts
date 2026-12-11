@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { AcessoNegado } from '@app/compartilhado';
-import { MetadadosEvidencia } from '../dominio';
+import { limiteUploadEvidenciaBytes, MetadadosEvidencia } from '../dominio';
 import { SelarEvidenciaUseCase } from '../aplicacao/selar-evidencia.use-case';
 
 interface ArquivoMultipart {
@@ -25,7 +25,7 @@ export class EvidenciasController {
 
   @Post()
   @UseInterceptors(FilesInterceptor('arquivos', 10, {
-    limits: { files: 10, fileSize: 25 * 1024 * 1024, fieldSize: 64 * 1024 },
+    limits: { files: 10, fileSize: limiteUploadEvidenciaBytes(), fieldSize: 64 * 1024 },
   }))
   async criar(
     @Headers('x-internal-api-key') chaveRecebida: string | undefined,
