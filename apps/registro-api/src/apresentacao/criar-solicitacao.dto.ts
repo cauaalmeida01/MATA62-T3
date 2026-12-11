@@ -1,5 +1,5 @@
 import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { ModoCaptura } from '../dominio';
+import { ModoCaptura, MODOS_CAPTURA } from '../dominio';
 
 export class CriarSolicitacaoDto {
   @IsString({ message: 'O campo url deve ser um texto' })
@@ -13,6 +13,6 @@ export class CriarSolicitacaoDto {
   titulo!: string;
 
   @IsString({ message: 'O campo modo deve ser um texto' })
-  @IsIn(['TELA'], { message: 'O campo modo deve ser "TELA"' })
+  @IsIn(MODOS_CAPTURA, { message: 'O campo modo deve ser "TELA" ou "VIDEO"' })
   modo!: ModoCaptura;
 }
