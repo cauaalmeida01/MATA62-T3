@@ -80,5 +80,6 @@ export interface VeriditApi {
   statusSolicitacao(token: string, id: string): Promise<Solicitacao>;
   listarRegistros(token: string): Promise<RegistroResumo[]>;
   detalharRegistro(token: string, id: string): Promise<RegistroDetalhe>;
+  baixarPacote(token: string, id: string): Promise<void>;
   urlArquivoRegistro(registroId: string, arquivo: ArquivoRegistro): string;
 }

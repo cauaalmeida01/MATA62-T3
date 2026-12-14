@@ -5,6 +5,7 @@ import { ConcluirRegistro } from '../aplicacao/concluir-registro';
 import { DetalharRegistro, ListarRegistros } from '../aplicacao/consultar-registros';
 import { DadosRegistro } from '../dominio/registro';
 import { ConclusaoDto } from './conclusao.dto';
+import { PacoteZipService } from '../aplicacao/pacote-zip.service';
 
 /**
  * Camada de entrada: só traduz HTTP <-> casos de uso (SRP).
@@ -18,6 +19,7 @@ export class RegistrosController {
   constructor(
     private readonly listar: ListarRegistros,
     private readonly detalhar: DetalharRegistro,
+    private readonly pacoteZip: PacoteZipService,
   ) {}
 
   @Get()
@@ -29,6 +31,16 @@ export class RegistrosController {
   @Get(':id')
   async detalhe(@Param('id') id: string, @UsuarioAtual('id') userId: string) {
     return detalhe(await this.detalhar.executar(id, userId));
+  }
+
+  @Get(':id/pacote.zip')
+  async baixarPacote(
+    @Param('id') id: string,
+    @UsuarioAtual('id') userId: string,
+    @Res() resposta: Response,
+  ) {
+    const registro = await this.detalhar.executar(id, userId);
+    await this.pacoteZip.transmitir(registro, resposta);
   }
 }
 

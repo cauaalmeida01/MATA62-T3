@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { assinarJwt, FiltroErrosDominio, ITokensRevogados, JwtAuthGuard, TOKENS_REVOGADOS } from '@app/compartilhado';
 import { ConcluirRegistro } from '../aplicacao/concluir-registro';
+import { PacoteZipService } from '../aplicacao/pacote-zip.service';
 import { DetalharRegistro, ListarRegistros } from '../aplicacao/consultar-registros';
 import { CreditosClientFalso, RegistroRepositorioEmMemoria } from '../aplicacao/testes/dubles';
 import { ReservaJaLiberada } from '../dominio/erros';
@@ -64,6 +65,7 @@ describe('Rotas da relatorios-api', () => {
         ConcluirRegistro,
         ListarRegistros,
         DetalharRegistro,
+        { provide: PacoteZipService, useValue: { transmitir: jest.fn() } },
         JwtAuthGuard,
         { provide: REGISTRO_REPOSITORIO, useValue: new RegistroRepositorioEmMemoria() },
         { provide: CREDITOS_CLIENT, useValue: creditos },
@@ -131,6 +133,9 @@ describe('Rotas da relatorios-api', () => {
 
     const deOutro = await get(`/registros/${registroId}`, token(bia));
     expect(deOutro.status).toBe(404);
+
+    const pacoteDeOutro = await get(`/registros/${registroId}/pacote.zip`, token(bia));
+    expect(pacoteDeOutro.status).toBe(404);
   });
 
   it.each([

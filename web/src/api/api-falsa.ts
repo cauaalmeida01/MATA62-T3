@@ -98,6 +98,9 @@ export function criarApiFalsa(): VeriditApi {
       if (!r || r.dono !== dono(token)) throw new ErroApi(404, 'NAO_ENCONTRADO', 'Registro não encontrado');
       return r;
     },
+    async baixarPacote() {
+      throw new ErroApi(501, 'NAO_IMPLEMENTADO', 'Download de pacote disponível apenas na API real');
+    },
     urlArquivoRegistro(registroId, arquivo) {
       return arquivo.url ?? `/api/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(arquivo.nome)}`;
     },
