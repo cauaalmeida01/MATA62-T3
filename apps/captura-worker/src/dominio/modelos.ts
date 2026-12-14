@@ -1,4 +1,8 @@
-export type ModoCaptura = 'TELA';
+export const MODOS_CAPTURA = ['TELA', 'VIDEO'] as const;
+
+export type ModoCaptura = (typeof MODOS_CAPTURA)[number];
+
+export type TipoArquivo = 'TELA' | 'VIDEO' | 'HAR' | 'HTML';
 
 export type StatusSolicitacao = 'PENDENTE' | 'PROCESSANDO' | 'CONCLUIDA' | 'FALHOU';
 
@@ -31,7 +35,7 @@ export interface SolicitacaoWorker {
 
 export interface ArquivoCapturado {
   nome: string;
-  tipo: 'TELA' | 'HAR' | 'HTML';
+  tipo: TipoArquivo;
   mimeType: string;
   conteudo: Buffer;
 }

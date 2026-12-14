@@ -10,8 +10,11 @@ import {
 import {
   CREDITOS_WORKER_CLIENT,
   EVIDENCIA_CLIENT,
+  IMotorCaptura,
   IValidadorUrlSegura,
+  MapaMotoresCaptura,
   MOTOR_CAPTURA,
+  MOTORES_CAPTURA,
   RELATORIOS_CLIENT,
   SOLICITACAO_WORKER_REPOSITORY,
   VALIDADOR_URL_SEGURA_WORKER,
@@ -23,6 +26,7 @@ import {
   HttpRelatoriosClient,
   HttpSimplesMotorCaptura,
   PlaywrightMotorCaptura,
+  PlaywrightVideoMotorCaptura,
   PostgresSolicitacaoWorkerRepository,
   ReconciliacaoScheduler,
   SqsCapturaConsumer,
@@ -37,6 +41,7 @@ import {
   providers: [
     RegistroDatabaseService,
     PlaywrightMotorCaptura,
+    PlaywrightVideoMotorCaptura,
     HttpSimplesMotorCaptura,
     ProcessarCapturaUseCase,
     ProcessarDlqUseCase,
@@ -67,6 +72,17 @@ import {
         return playwrightMotor;
       },
       inject: [PlaywrightMotorCaptura, HttpSimplesMotorCaptura, VALIDADOR_URL_SEGURA_WORKER],
+    },
+    {
+      provide: MOTORES_CAPTURA,
+      useFactory: (
+        motorTela: IMotorCaptura,
+        motorVideo: PlaywrightVideoMotorCaptura,
+      ): MapaMotoresCaptura => ({
+        TELA: motorTela,
+        VIDEO: motorVideo,
+      }),
+      inject: [MOTOR_CAPTURA, PlaywrightVideoMotorCaptura],
     },
     {
       provide: EVIDENCIA_CLIENT,

@@ -1,13 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { RegraDeNegocioViolada } from '@app/compartilhado';
 import {
   EVIDENCIA_CLIENT,
   IEvidenciaClient,
-  IMotorCaptura,
   IRelatoriosClient,
   ISolicitacaoWorkerRepository,
   IValidadorUrlSegura,
+  MapaMotoresCaptura,
   MensagemFilaCapturaV1,
-  MOTOR_CAPTURA,
+  MOTORES_CAPTURA,
   RELATORIOS_CLIENT,
   SOLICITACAO_WORKER_REPOSITORY,
   VALIDADOR_URL_SEGURA_WORKER,
@@ -29,8 +30,8 @@ export class ProcessarCapturaUseCase {
     private readonly solicitacaoRepository: ISolicitacaoWorkerRepository,
     @Inject(VALIDADOR_URL_SEGURA_WORKER)
     private readonly validadorUrlSegura: IValidadorUrlSegura,
-    @Inject(MOTOR_CAPTURA)
-    private readonly motorCaptura: IMotorCaptura,
+    @Inject(MOTORES_CAPTURA)
+    private readonly motoresCaptura: MapaMotoresCaptura,
     @Inject(EVIDENCIA_CLIENT)
     private readonly evidenciaClient: IEvidenciaClient,
     @Inject(RELATORIOS_CLIENT)
@@ -57,11 +58,21 @@ export class ProcessarCapturaUseCase {
     await this.solicitacaoRepository.marcarProcessando(mensagem.solicitacaoId);
 
     try {
-      // 3. Revalida a URL contra SSRF (proteção contra DNS Rebinding no instante da captura)
+      // 3. Seleciona o motor de captura de acordo com o modo solicitado (OCP)
+      const motorCaptura = Object.prototype.hasOwnProperty.call(this.motoresCaptura, mensagem.modo)
+        ? this.motoresCaptura[mensagem.modo]
+        : undefined;
+      if (!motorCaptura) {
+        throw new RegraDeNegocioViolada(
+          `Modo de captura inválido ou não suportado: ${String(mensagem.modo)}`,
+        );
+      }
+
+      // 4. Revalida a URL contra SSRF (proteção contra DNS Rebinding no instante da captura)
       await this.validadorUrlSegura.validar(mensagem.url);
 
-      // 4. Executa a captura (screenshot PNG + arquivo HAR)
-      const resultadoCaptura = await this.motorCaptura.capturar({
+      // 5. Executa a captura (screenshot PNG ou vídeo WebM + arquivo HAR)
+      const resultadoCaptura = await motorCaptura.capturar({
         url: mensagem.url,
         modo: mensagem.modo,
         solicitacaoId: mensagem.solicitacaoId,

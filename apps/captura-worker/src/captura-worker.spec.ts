@@ -1,4 +1,9 @@
+import { promises as fs } from 'node:fs';
+import { join } from 'node:path';
 import { DeleteMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
+import { Test } from '@nestjs/testing';
+import { RegraDeNegocioViolada } from '@app/compartilhado';
+import { Browser } from 'playwright';
 import {
   MOTIVO_RECONCILIACAO_TIMEOUT,
   ProcessarCapturaUseCase,
@@ -13,7 +18,11 @@ import {
   IRelatoriosClient,
   ISolicitacaoWorkerRepository,
   IValidadorUrlSegura,
+  MapaMotoresCaptura,
   MensagemFilaCapturaV1,
+  ModoCaptura,
+  MOTOR_CAPTURA,
+  MOTORES_CAPTURA,
   PacoteEvidenciaSelado,
   SolicitacaoWorker,
   UrlInvalidaOuBloqueadaWorkerError,
@@ -21,14 +30,17 @@ import {
 import {
   DnsValidadorUrlSeguraWorker,
   HttpSimplesMotorCaptura,
+  PlaywrightVideoMotorCaptura,
   SqsCapturaConsumer,
   SqsDlqConsumer,
 } from './infra';
+import { WorkerModule } from './worker.module';
 
 describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconciliação', () => {
   let repositorio: jest.Mocked<ISolicitacaoWorkerRepository>;
   let validadorUrl: jest.Mocked<IValidadorUrlSegura>;
   let motorCaptura: jest.Mocked<IMotorCaptura>;
+  let motorVideo: jest.Mocked<IMotorCaptura>;
   let evidenciaClient: jest.Mocked<IEvidenciaClient>;
   let relatoriosClient: jest.Mocked<IRelatoriosClient>;
   let creditosClient: jest.Mocked<ICreditosClient>;
@@ -159,6 +171,31 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
       }),
     };
 
+    motorVideo = {
+      capturar: jest.fn().mockResolvedValue({
+        inicio: new Date('2026-11-11T13:00:01.000Z'),
+        fim: new Date('2026-11-11T13:00:10.000Z'),
+        urlFinal: mensagemPadrao.url,
+        statusHttp: 200,
+        userAgent: 'VeriditBot/1.0',
+        viewport: { width: 1366, height: 768 },
+        arquivos: [
+          {
+            nome: 'captura.webm',
+            tipo: 'VIDEO',
+            mimeType: 'video/webm',
+            conteudo: Buffer.from('webm-fake'),
+          },
+          {
+            nome: 'rede.har',
+            tipo: 'HAR',
+            mimeType: 'application/har+json',
+            conteudo: Buffer.from('{"log":{}}'),
+          },
+        ],
+      }),
+    };
+
     evidenciaClient = {
       selarEvidencia: jest.fn().mockResolvedValue(pacoteSeladoMock),
     };
@@ -176,7 +213,7 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
     processarCapturaUseCase = new ProcessarCapturaUseCase(
       repositorio,
       validadorUrl,
-      motorCaptura,
+      { TELA: motorCaptura, VIDEO: motorVideo },
       evidenciaClient,
       relatoriosClient,
     );
@@ -202,6 +239,7 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
       modo: 'TELA',
       solicitacaoId,
     });
+    expect(motorVideo.capturar).not.toHaveBeenCalled();
     expect(evidenciaClient.selarEvidencia).toHaveBeenCalledWith(
       expect.objectContaining({
         metadados: {
@@ -229,6 +267,53 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
     expect(repositorio.marcarConcluida).toHaveBeenCalledWith(solicitacaoId);
     expect(bancoMemoria.get(solicitacaoId)?.status).toBe('CONCLUIDA');
   });
+
+  it('seleciona o motor de vídeo quando a mensagem chega com modo VIDEO (REQ09)', async () => {
+    const mensagemVideo: MensagemFilaCapturaV1 = {
+      ...mensagemPadrao,
+      modo: 'VIDEO',
+    };
+
+    const resultado = await processarCapturaUseCase.executar(mensagemVideo);
+
+    expect(resultado.status).toBe('CONCLUIDA');
+    expect(motorVideo.capturar).toHaveBeenCalledWith({
+      url: mensagemVideo.url,
+      modo: 'VIDEO',
+      solicitacaoId,
+    });
+    expect(motorCaptura.capturar).not.toHaveBeenCalled();
+    expect(evidenciaClient.selarEvidencia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        arquivos: expect.arrayContaining([
+          expect.objectContaining({ nome: 'captura.webm', tipo: 'VIDEO', mimeType: 'video/webm' }),
+          expect.objectContaining({ nome: 'rede.har', tipo: 'HAR', mimeType: 'application/har+json' }),
+        ]),
+      }),
+    );
+  });
+
+  it.each(['AUDIO', '', 'video', 'toString'])(
+    'recusa modo de captura inválido (%s) sem acionar nenhum motor',
+    async (modoInvalido) => {
+      const mensagemInvalida = {
+        ...mensagemPadrao,
+        modo: modoInvalido as ModoCaptura,
+      };
+
+      await expect(processarCapturaUseCase.executar(mensagemInvalida)).rejects.toThrow(
+        RegraDeNegocioViolada,
+      );
+
+      expect(motorCaptura.capturar).not.toHaveBeenCalled();
+      expect(motorVideo.capturar).not.toHaveBeenCalled();
+      expect(evidenciaClient.selarEvidencia).not.toHaveBeenCalled();
+      expect(repositorio.registrarTentativaComErro).toHaveBeenCalledWith(
+        solicitacaoId,
+        expect.stringContaining('Modo de captura inválido'),
+      );
+    },
+  );
 
   it('é idempotente quando a solicitação já está CONCLUIDA', async () => {
     bancoMemoria.get(solicitacaoId)!.status = 'CONCLUIDA';
@@ -379,5 +464,117 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
     ]);
 
     fetchSpy.mockRestore();
+  });
+
+  it('WorkerModule registra mapa OCP de motores (TELA -> MOTOR_CAPTURA e VIDEO -> PlaywrightVideoMotorCaptura)', async () => {
+    const modulo = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
+    try {
+      const motorTela = modulo.get<IMotorCaptura>(MOTOR_CAPTURA);
+      const mapaMotores = modulo.get<MapaMotoresCaptura>(MOTORES_CAPTURA);
+
+      expect(mapaMotores.TELA).toBe(motorTela);
+      expect(mapaMotores.VIDEO).toBeInstanceOf(PlaywrightVideoMotorCaptura);
+    } finally {
+      await modulo.close();
+    }
+  });
+
+  it('PlaywrightVideoMotorCaptura grava vídeo com recordVideo, fecha contexto antes de ler .webm, limpa pasta temporária e aplica anti-SSRF', async () => {
+    let pastaTempUsada = '';
+    let contextoFechado = false;
+    let rotaAntiSsrf: ((rota: {
+      request: () => { url: () => string; isNavigationRequest: () => boolean; frame: () => null };
+      continue: () => Promise<void>;
+      abort: (motivo?: string) => Promise<void>;
+    }) => Promise<void>) | null = null;
+    const ordemEventos: string[] = [];
+
+    const mockBrowser = {
+      isConnected: () => true,
+      close: jest.fn().mockResolvedValue(undefined),
+      newContext: jest.fn(async (opcoes: { recordVideo?: { dir: string }; recordHar?: { path: string } }) => {
+        pastaTempUsada = opcoes.recordVideo?.dir ?? '';
+        const caminhoWebm = join(pastaTempUsada, 'gravacao-playwright.webm');
+        const caminhoHar = opcoes.recordHar?.path ?? join(pastaTempUsada, 'rede.har');
+
+        return {
+          route: jest.fn(async (_padrao: string, handler: typeof rotaAntiSsrf) => {
+            rotaAntiSsrf = handler;
+          }),
+          newPage: jest.fn(async () => ({
+            video: () => ({
+              path: async () => {
+                ordemEventos.push(contextoFechado ? 'video.path:apos-close' : 'video.path:antes-close');
+                return caminhoWebm;
+              },
+            }),
+            goto: jest.fn(async () => ({ status: () => 200 })),
+            url: () => 'https://exemplo.com/pagina-video',
+            evaluate: jest
+              .fn()
+              .mockResolvedValueOnce({ chegouAoFim: false })
+              .mockResolvedValueOnce({ chegouAoFim: true }),
+            waitForTimeout: jest.fn().mockResolvedValue(undefined),
+          })),
+          close: jest.fn(async () => {
+            contextoFechado = true;
+            ordemEventos.push('contexto.close');
+            await fs.writeFile(caminhoWebm, Buffer.from('conteudo-webm-valido'));
+            await fs.writeFile(caminhoHar, Buffer.from('{"log":{"version":"1.2","entries":[]}}'));
+          }),
+        };
+      }),
+    } as unknown as Browser;
+
+    const motor = new PlaywrightVideoMotorCaptura(validadorUrl, {
+      duracaoMaximaMs: 5_000,
+      intervaloScrollMs: 1,
+      lancarBrowser: async () => mockBrowser,
+    });
+
+    const resultado = await motor.capturar({
+      url: 'https://exemplo.com/pagina-video',
+      modo: 'VIDEO',
+      solicitacaoId,
+    });
+
+    expect(ordemEventos).toEqual(['contexto.close', 'video.path:apos-close']);
+    expect(validadorUrl.validar).toHaveBeenCalledWith('https://exemplo.com/pagina-video');
+    expect(resultado.arquivos).toEqual([
+      {
+        nome: 'captura.webm',
+        tipo: 'VIDEO',
+        mimeType: 'video/webm',
+        conteudo: Buffer.from('conteudo-webm-valido'),
+      },
+      {
+        nome: 'rede.har',
+        tipo: 'HAR',
+        mimeType: 'application/har+json',
+        conteudo: Buffer.from('{"log":{"version":"1.2","entries":[]}}'),
+      },
+    ]);
+
+    // Confirma que a pasta temporária foi limpa após a leitura dos arquivos
+    await expect(fs.access(pastaTempUsada)).rejects.toThrow();
+
+    // Confirma que a proteção anti-SSRF nas sub-requisições aborta URLs bloqueadas
+    expect(rotaAntiSsrf).not.toBeNull();
+    validadorUrl.validar.mockRejectedValueOnce(new UrlInvalidaOuBloqueadaWorkerError('IP privado'));
+    const abort = jest.fn().mockResolvedValue(undefined);
+    const continuar = jest.fn().mockResolvedValue(undefined);
+    await rotaAntiSsrf!({
+      request: () => ({
+        url: () => 'http://169.254.169.254/latest/meta-data',
+        isNavigationRequest: () => false,
+        frame: () => null,
+      }),
+      continue: continuar,
+      abort,
+    });
+    expect(abort).toHaveBeenCalledWith('accessdenied');
+    expect(continuar).not.toHaveBeenCalled();
+
+    await motor.onModuleDestroy();
   });
 });
