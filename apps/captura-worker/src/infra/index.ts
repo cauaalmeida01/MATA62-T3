@@ -1,6 +1,7 @@
 export * from './postgres-solicitacao-worker.repository';
 export * from './dns-validador-url-segura-worker';
 export * from './playwright-motor-captura';
+export * from './playwright-video-motor-captura';
 export * from './http-simples-motor-captura';
 export * from './http-evidencia.client';
 export * from './http-relatorios.client';
