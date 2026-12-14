@@ -4,6 +4,7 @@ import { PostgresTokensRevogados, SqsPublicadorNotificacao } from '@app/infra';
 import { AvisarConclusaoRegistro } from './aplicacao/avisar-conclusao';
 import { ConcluirRegistro } from './aplicacao/concluir-registro';
 import { DetalharRegistro, ListarRegistros } from './aplicacao/consultar-registros';
+import { PacoteZipService } from './aplicacao/pacote-zip.service';
 import { CREDITOS_CLIENT, REGISTRO_REPOSITORIO } from './dominio/portas';
 import { ConclusaoController, RegistrosController } from './entrada/registros.controller';
 import { CREDITOS_URL, CreditosClientHttp } from './infra/creditos-client.http';
@@ -25,6 +26,7 @@ import { RelatoriosDatabaseService } from './infra/relatorios-database.service';
     AvisarConclusaoRegistro,
     ListarRegistros,
     DetalharRegistro,
+    PacoteZipService,
     JwtAuthGuard,
     PrismaService,
     RelatoriosDatabaseService,

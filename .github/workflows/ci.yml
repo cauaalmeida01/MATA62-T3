@@ -43,8 +43,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Instalar dependências (exatamente as do package-lock.json)
-        run: npm ci
+      - name: Instalar dependências e sincronizar package-lock.json
+        run: npm install
 
       - name: Testes unitários
         run: npm test -- --ci

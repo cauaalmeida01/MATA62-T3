@@ -27,7 +27,7 @@ function mocks() {
     buscarPorSolicitacao: jest.fn().mockResolvedValue(null),
     salvar: jest.fn(async ({ metadados: dados, pacote }) => ({ userId: dados.userId, pacote })),
   };
-  const armazenamento: jest.Mocked<IArmazenamentoEvidencia> = { gravar: jest.fn().mockResolvedValue(undefined) };
+  const armazenamento: jest.Mocked<IArmazenamentoEvidencia> = { gravar: jest.fn().mockResolvedValue(undefined), obter: jest.fn().mockResolvedValue(require('node:stream').Readable.from(Buffer.from(''))) };
   const carimbador: jest.Mocked<ICarimbadorTempo> = { carimbar: jest.fn().mockResolvedValue(carimboLocal) };
   return { repo, armazenamento, carimbador, casoDeUso: new SelarEvidenciaUseCase(repo, armazenamento, carimbador) };
 }
@@ -142,7 +142,11 @@ describe('Controller HTTP interno', () => {
   it('rejeita chave incorreta e aceita multipart válido', async () => {
     process.env.EVIDENCIA_INTERNAL_KEY = 'um-segredo-forte';
     const executar = jest.fn().mockResolvedValue({ evidenciaId: 'abc' });
-    const controller = new EvidenciasController({ executar } as unknown as SelarEvidenciaUseCase);
+    const controller = new EvidenciasController(
+      { executar } as unknown as SelarEvidenciaUseCase,
+      {} as never,
+      {} as never,
+    );
     const upload = [{ originalname: 'screenshot.png', mimetype: 'image/png', buffer: arquivos[0].conteudo }];
     await expect(controller.criar('invalido', JSON.stringify(metadados), upload)).rejects.toThrow(AcessoNegado);
     await expect(controller.criar('um-segredo-forte', JSON.stringify(metadados), upload)).resolves.toEqual({ evidenciaId: 'abc' });

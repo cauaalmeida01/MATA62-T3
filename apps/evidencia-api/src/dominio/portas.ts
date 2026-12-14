@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import {
   EvidenciaParaSalvar,
   EvidenciaPersistida,
@@ -15,6 +16,7 @@ export interface IEvidenciaRepository {
 
 export interface IArmazenamentoEvidencia {
   gravar(chave: string, conteudo: Buffer, mimeType: string): Promise<void>;
+  obter(chave: string): Promise<Readable>;
 }
 
 export interface ICarimbadorTempo {
