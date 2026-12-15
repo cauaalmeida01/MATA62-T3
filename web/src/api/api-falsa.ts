@@ -7,6 +7,7 @@ import { ErroApi, ModoCaptura, RegistroDetalhe, StatusSolicitacao, VeriditApi } 
 export function criarApiFalsa(): VeriditApi {
   const usuarios = new Map<string, { senha: string; creditos: number }>();
   const tokens = new Map<string, string>(); // token -> email
+  const linksSenha = new Map<string, string>(); // token do link de recuperação -> email
   const registros = new Map<string, RegistroDetalhe & { dono: string }>();
   const solicitacoes = new Map<string, { dono: string; url: string; titulo: string; modo: ModoCaptura; criadaEm: number }>();
 
@@ -68,6 +69,21 @@ export function criarApiFalsa(): VeriditApi {
     },
     async sair(token) {
       tokens.delete(token);
+    },
+    async recuperarSenha(email) {
+      await espera();
+      if (!usuarios.has(email)) return; // igual ao back: não revela quem tem conta
+      const token = crypto.randomUUID();
+      linksSenha.set(token, email);
+      // Sem Mailpit no modo mock: o "e-mail" aparece no console do navegador.
+      console.info(`[mock] Link de recuperação: ${location.origin}/nova-senha?token=${token}`);
+    },
+    async redefinirSenha(token, novaSenha) {
+      await espera();
+      const email = linksSenha.get(token);
+      if (!email) throw new ErroApi(422, 'REGRA_VIOLADA', 'Link inválido, expirado ou já usado. Peça a recuperação de novo.');
+      linksSenha.delete(token);
+      usuarios.get(email)!.senha = novaSenha;
     },
     async saldo(token) {
       return { disponivel: usuarios.get(dono(token))!.creditos, reservado: 0 };

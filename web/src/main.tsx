@@ -5,7 +5,9 @@ import { Moldura } from './componentes/Moldura';
 import { Cadastro } from './paginas/Cadastro';
 import { DetalheRegistro } from './paginas/DetalheRegistro';
 import { Entrar } from './paginas/Entrar';
+import { NovaSenha } from './paginas/NovaSenha';
 import { NovoRegistro } from './paginas/NovoRegistro';
+import { RecuperarSenha } from './paginas/RecuperarSenha';
 import { Registros } from './paginas/Registros';
 import { ProvedorSessao, useSessao } from './sessao';
 import './estilo.css';
@@ -18,6 +20,8 @@ function Rotas() {
       <Routes>
         <Route path="/entrar" element={<Entrar />} />
         <Route path="/cadastro" element={<Cadastro />} />
+        <Route path="/recuperar-senha" element={<RecuperarSenha />} />
+        <Route path="/nova-senha" element={<NovaSenha />} />
         <Route path="*" element={<Navigate to="/entrar" replace />} />
       </Routes>
     );
