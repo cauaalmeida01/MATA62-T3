@@ -1,6 +1,6 @@
 # ADR-008 — FreeTSA como autoridade de carimbo do tempo
 
-- **Status:** Substituída pela ADR-015
+- **Status:** Aceita. A [ADR-015](ADR-015-carimbo-act-icp-brasil.md), ainda proposta, sugere substituí-la
 - **Data:** 16/11/2026 (acordada com o Grupo 4 em 10/11/2026)
 - **ADR do T2 afetada:** ADR-003 (Auditabilidade e integridade na origem das evidências)
 

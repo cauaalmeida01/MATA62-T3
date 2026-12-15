@@ -7,7 +7,7 @@ As ADR-001 a ADR-005 são do Grupo 4 e estão no [documento arquitetural do T2](
 - **10/11/2026, em sala:** os desvios foram acordados com a equipe autora da arquitetura (Daniel Santana, Davi Guimarães, Gabriel Barreto e Leone Vicentine). Registro do acordo: Issue #1.
 - **16/11/2026:** ADRs escritas e commitadas. A sessão supervisionada de 12/11 não aconteceu, e o professor autorizou registrar as ADRs fora da sala.
 - **01/12/2026, em sala:** ADRs 011 a 015 propostas a partir da nova demanda do cliente; redigidas com apoio de IA (Claude) e revisadas pela equipe.
-- **15/12/2026:** ADR-016 revista contra o código final e aceita; ADR-017 escrita. As duas foram redigidas com apoio de IA (Claude) e revisadas pela equipe. [confirmar: autorização do professor para registrar fora da sala]
+- **15/12/2026:** ADR-016 revista contra o código final e aceita; ADR-017 escrita. As duas foram redigidas com apoio de IA (Claude) e revisadas pela equipe.
 - **Uso de IA:** as ADRs foram redigidas com apoio de IA (Claude) a partir do que a equipe decidiu e implementou. A equipe revisou o texto e assume as decisões.
 
 ## Índice
@@ -16,7 +16,7 @@ As ADR-001 a ADR-005 são do Grupo 4 e estão no [documento arquitetural do T2](
 |---|---|---|---|
 | [ADR-006](ADR-006-infraestrutura-local.md) | Infraestrutura local equivalente aos serviços da AWS | Aceita | ADR-002, ADR-003, ADR-005 |
 | [ADR-007](ADR-007-autenticacao-propria.md) | Autenticação com JWT próprio e chaves em variáveis de ambiente | Aceita | ADR-001 |
-| [ADR-008](ADR-008-carimbo-freetsa.md) | FreeTSA como autoridade de carimbo do tempo | Substituída pela ADR-015 | ADR-003 |
+| [ADR-008](ADR-008-carimbo-freetsa.md) | FreeTSA como autoridade de carimbo do tempo | Aceita; a ADR-015 (proposta) sugere substituí-la | ADR-003 |
 | [ADR-009](ADR-009-isolamento-da-captura.md) | Contexto de navegador novo por captura | Aceita; complementada pela ADR-017 | ADR-001 |
 | [ADR-010](ADR-010-comunicacao-entre-servicos.md) | HTTP interno entre serviços e fila só para a captura | Aceita; emendada pela ADR-016 | complementa a ADR-005 |
 | [ADR-011](ADR-011-organizacoes-membros-papeis.md) | Organizações, membros e papéis | Proposta | complementa a ADR-007 (e a ADR-001) |
@@ -44,7 +44,7 @@ Em 15/12/2026 cada decisão foi comparada com o código da entrega final. As ADR
 | ADR-005 Estilo baseado em serviços | Continua valendo; complementada pela ADR-006 e pela ADR-010 | O serviço Notificações foi implementado. Os seis serviços do Grupo 4 existem no código (em Créditos e Pagamentos, sem a parte de pagamento) |
 | ADR-006 Infraestrutura local | Continua valendo | O sistema sobe com `docker compose up --build`. O Mailpit, antes parado no compose, agora recebe os e-mails |
 | ADR-007 JWT próprio | Continua valendo | O token é o mesmo. A recuperação de senha (REQ02), que a ADR listava como ausente, foi implementada. Trocar a senha ainda não encerra as sessões abertas |
-| ADR-008 FreeTSA | Em vigor no código | A FreeTSA continua sendo a autoridade usada, com o relógio local como contingência. O status "Substituída pela ADR-015" só tem efeito quando a ADR-015 for aceita |
+| ADR-008 FreeTSA | Continua valendo | A FreeTSA continua sendo a autoridade usada, com o relógio local como contingência. A ADR-015 propõe trocá-la por uma ACT da ICP-Brasil; se for aceita, o status da 008 passa a "Substituída pela ADR-015" |
 | ADR-009 Contexto novo por captura | Continua valendo; complementada pela ADR-017 | Vale para os dois modos. Cada worker pode ter dois Chromium abertos, e não mais um |
 | ADR-010 HTTP interno e fila só para a captura | Emendada pela ADR-016 | O item 4 mudou: há uma segunda fila, a de notificações. O resto vale, com duas chamadas internas novas: relatorios-api → evidencia-api (arquivos) e notificacoes-worker → contas-api (contato) |
 | ADR-011 Organizações, membros e papéis | Proposta, fora do escopo | Não implementada. O sistema atende usuários individuais |
