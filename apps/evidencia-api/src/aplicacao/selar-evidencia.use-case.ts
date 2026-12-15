@@ -27,7 +27,7 @@ function tipoPorArquivo(nome: string, mime: string): TipoArquivo {
   const tipos: { [extensao: string]: { tipo: TipoArquivo; mimes: string[] } } = {
     '.png': { tipo: 'TELA', mimes: ['image/png'] },
     '.webm': { tipo: 'VIDEO', mimes: ['video/webm'] },
-    '.har': { tipo: 'HAR', mimes: ['application/json', 'application/octet-stream'] },
+    '.har': { tipo: 'HAR', mimes: ['application/json', 'application/har+json', 'application/octet-stream'] },
     '.html': { tipo: 'HTML', mimes: ['text/html', 'application/octet-stream'] },
   };
   const extensao = nome.slice(nome.lastIndexOf('.')).toLowerCase();

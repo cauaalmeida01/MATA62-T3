@@ -95,6 +95,12 @@ describe('Serviço Evidência: selagem', () => {
     );
   });
 
+  it('aceita o HAR como application/har+json, que é como o motor de vídeo envia (REQ09)', async () => {
+    const { casoDeUso } = mocks();
+    const resposta = await casoDeUso.executar(metadados, [{ ...arquivos[1], mimeType: 'application/har+json' }]);
+    expect(resposta.arquivos[0].tipo).toBe('HAR');
+  });
+
   it('rejeita vídeo .webm com MIME inválido e extensão .mp4', async () => {
     const { casoDeUso } = mocks();
     await expect(
