@@ -39,11 +39,19 @@ describe('ConcluirRegistro avisa a conclusão por e-mail (REQ11b)', () => {
         registroId,
         url: 'https://exemplo.com/post',
         titulo: 'Post ofensivo',
+        modo: 'TELA',
         tipoCarimbo: 'FREETSA',
         hashManifesto: 'a'.repeat(64),
       },
     });
     expect(Number.isNaN(Date.parse(evento.dados.concluidoEm as string))).toBe(false);
+  });
+
+  it('gravação em vídeo publica o mesmo tipo de evento, com modo VIDEO (REQ10)', async () => {
+    await concluir.executar(novoRegistro({ modo: 'VIDEO' }));
+
+    expect(publicador.publicados[0].tipo).toBe('REGISTRO_CONCLUIDO');
+    expect(publicador.publicados[0].dados.modo).toBe('VIDEO');
   });
 
   it('conclusão repetida publica o mesmo eventoId (o worker manda um e-mail só)', async () => {

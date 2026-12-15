@@ -40,7 +40,7 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `POST /api/internal/reservas/:id/efetivar` | creditos-api | relatorios-api | `200 { reservaId, status: "EFETIVADA" }`; se já efetivada → `200` (idempotente); se liberada → `409`; inexistente → `404` |
 | `POST /api/internal/reservas/:id/liberar` | creditos-api | captura-worker (DLQ) e reconciliação | corpo opcional `{ motivo }` → `200 { reservaId, status: "LIBERADA" }`; se já liberada → `200`; se efetivada → `409`; inexistente → `404` |
 | `POST /api/internal/evidencias` | evidencia-api | captura-worker | Cabeçalho obrigatório: `x-internal-api-key` (valor de `EVIDENCIA_INTERNAL_KEY`). `multipart/form-data`: `metadados` (JSON abaixo) + arquivos repetidos no campo `arquivos`; tipos aceitos: `TELA`, `VIDEO` (`video/webm`), `HAR` e `HTML` → `201` com o pacote selado |
-| `GET /api/internal/evidencias/:solicitacaoId/arquivos/:nome` | evidencia-api | relatorios-api | Cabeçalho obrigatório `x-internal-api-key`. Recupera por streaming o arquivo original, `manifesto.json` ou `carimbo.tst` (mapeado ao objeto legado `carimbo.tst`). Acesso somente pela rede interna Docker. |
+| `GET /api/internal/evidencias/:solicitacaoId/arquivos/:nome` | evidencia-api | relatorios-api | Cabeçalho obrigatório `x-internal-api-key`. Recupera por streaming o arquivo original, `manifesto.json` ou `carimbo.tst`. Acesso somente pela rede interna Docker. |
 | `POST /api/internal/registros/:solicitacaoId/conclusao` | relatorios-api | captura-worker | `{ userId, reservaId, url, titulo, modo, inicio, fim, pacote }` → `201 { registroId }`; repetida → `200` com o mesmo `registroId`. `modo` é `TELA` ou `VIDEO` (outro valor → `400`); se faltar (mensagem antiga na fila), é deduzido dos arquivos do pacote. Depois de concluir, publica `REGISTRO_CONCLUIDO` na fila `notificacoes` (seção 4) |
 | `GET /api/internal/usuarios/:id/contato` | contas-api | notificacoes-worker | `200 { nome, email }`; usuário inexistente (ou id que não é UUID) → `404 NAO_ENCONTRADO`. Só nome e e-mail: nada de CPF, OAB ou telefone |
 
@@ -120,7 +120,7 @@ Mensagem:
 
 | `tipo` | Quem publica | `eventoId` | Destinatário | `dados` |
 |---|---|---|---|---|
-| `REGISTRO_CONCLUIDO` (REQ11b) | relatorios-api, ao concluir o registro | derivado do `registroId` | `usuarioId` do dono | `{ registroId, url, titulo, concluidoEm, tipoCarimbo, hashManifesto }`; o e-mail traz o link `WEB_URL/registros/:id` |
+| `REGISTRO_CONCLUIDO` (REQ11b e REQ10) | relatorios-api, ao concluir o registro | derivado do `registroId` | `usuarioId` do dono | `{ registroId, url, titulo, modo, concluidoEm, tipoCarimbo, hashManifesto }`; o `modo` (`TELA` ou `VIDEO`) muda o assunto e o texto, e o e-mail traz o link `WEB_URL/registros/:id` |
 | `REGISTRO_FALHOU` | captura-worker, no consumidor da `captura-dlq` | derivado do `solicitacaoId` | `usuarioId` do dono | `{ solicitacaoId, url, titulo, motivo }`; o e-mail resume o motivo e avisa que o crédito foi devolvido |
 | `RECUPERACAO_SENHA` (REQ02) | contas-api | aleatório (`randomUUID()`) | `email` direto, sem `usuarioId` | `{ link }`; o e-mail diz que o link vale 30 minutos |
 

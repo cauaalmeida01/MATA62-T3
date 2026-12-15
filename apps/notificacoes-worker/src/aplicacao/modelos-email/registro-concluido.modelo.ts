@@ -1,9 +1,16 @@
 import { Destinatario, EmailMontado, EventoNotificacao, ModeloEmail } from '../../dominio';
-import { dataHoraBrasilia, escaparHtml, htmlSimples, saudacao, textoObrigatorio, textoSimples } from './comum';
+import { dataHoraBrasilia, escaparHtml, htmlSimples, saudacao, textoObrigatorio, textoOpcional, textoSimples } from './comum';
+
+/** Evento sem modo (publicado antes deste campo existir) usa a frase de tela. */
+const FRASES: Record<string, string> = {
+  TELA: 'Sua captura de tela foi concluída',
+  VIDEO: 'Sua gravação em vídeo foi concluída',
+};
 
 /**
- * REQ11b: confirmação da captura. dados = { registroId, url, titulo, concluidoEm,
- * tipoCarimbo, hashManifesto }, publicados pela relatorios-api.
+ * REQ11b (tela) e REQ10 (vídeo): confirmação da captura. dados = { registroId, url, titulo,
+ * modo, concluidoEm, tipoCarimbo, hashManifesto }, publicados pela relatorios-api.
+ * O modo é dado do evento, e não outro tipo: só muda a frase.
  */
 export class RegistroConcluidoModelo implements ModeloEmail {
   constructor(private readonly webUrl: string) {}
@@ -12,17 +19,18 @@ export class RegistroConcluidoModelo implements ModeloEmail {
     const registroId = textoObrigatorio(evento, 'registroId');
     const url = textoObrigatorio(evento, 'url');
     const titulo = textoObrigatorio(evento, 'titulo');
+    const frase = FRASES[textoOpcional(evento, 'modo') ?? 'TELA'] ?? FRASES.TELA;
     const concluidoEm = dataHoraBrasilia(textoObrigatorio(evento, 'concluidoEm'));
     const tipoCarimbo = descreverCarimbo(textoObrigatorio(evento, 'tipoCarimbo'));
     const hash = textoObrigatorio(evento, 'hashManifesto');
     const link = `${this.webUrl.replace(/\/+$/, '')}/registros/${encodeURIComponent(registroId)}`;
 
     return {
-      assunto: `Registro concluído: ${titulo}`,
+      assunto: `${frase}: ${titulo}`,
       texto: textoSimples([
         saudacao(destinatario),
         '',
-        'A captura que você pediu foi concluída e a evidência foi selada.',
+        `${frase} e a evidência foi selada.`,
         '',
         `Título: ${titulo}`,
         `URL: ${url}`,
@@ -34,7 +42,7 @@ export class RegistroConcluidoModelo implements ModeloEmail {
       ]),
       html: htmlSimples([
         escaparHtml(saudacao(destinatario)),
-        'A captura que você pediu foi concluída e a evidência foi selada.',
+        `${frase} e a evidência foi selada.`,
         [
           `<strong>Título:</strong> ${escaparHtml(titulo)}`,
           `<strong>URL:</strong> ${escaparHtml(url)}`,
