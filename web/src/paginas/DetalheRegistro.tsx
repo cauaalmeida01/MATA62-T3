@@ -12,6 +12,7 @@ import {
   textoCarimbo,
   useCarregar,
 } from '../componentes/base';
+import { ImagemDoRegistro, VideoDoRegistro } from '../componentes/ArquivoDoRegistro';
 import { BotaoDownload } from '../componentes/BotaoDownload';
 import { IconeAlerta, IconeCamera, IconeEscudo, IconeVideo } from '../componentes/icones';
 import { useSessao } from '../sessao';
@@ -52,7 +53,7 @@ export function DetalheRegistro() {
     );
   }
 
-  const imagens = r.arquivos.filter((a) => a.tipo === 'TELA').length;
+  const imagens = r.arquivos.filter((a) => a.tipo === 'TELA');
   const videos = r.arquivos.filter(ehVideo);
   const localSemTerceiro = r.carimbo.fonte === 'RELOGIO_LOCAL';
 
@@ -88,11 +89,11 @@ export function DetalheRegistro() {
         <Cartao className="p-6">
           <h2 className="text-lg font-bold">Dados registrados</h2>
           <div className="mt-4 flex flex-wrap gap-3">
-            {(imagens > 0 || videos.length === 0) && (
+            {(imagens.length > 0 || videos.length === 0) && (
               <div className="flex items-center gap-4 rounded-lg bg-cabecalho-tabela px-4 py-3 sm:min-w-[240px]">
                 <IconeCamera className="text-apagado" />
-                <span className="text-2xl font-bold">{imagens}</span>
-                <span className="text-sm text-apagado">{imagens === 1 ? 'imagem capturada' : 'imagens capturadas'}</span>
+                <span className="text-2xl font-bold">{imagens.length}</span>
+                <span className="text-sm text-apagado">{imagens.length === 1 ? 'imagem capturada' : 'imagens capturadas'}</span>
               </div>
             )}
             {videos.length > 0 && (
@@ -117,21 +118,31 @@ export function DetalheRegistro() {
             <h2 className="text-lg font-bold">{videos.length === 1 ? 'Vídeo capturado' : 'Vídeos capturados'}</h2>
           </div>
           <div className="mt-4 space-y-4">
-            {videos.map((arquivo) => {
-              const urlVideo = api.urlArquivoRegistro(r.id, arquivo);
-              return (
-                <div key={arquivo.nome} className="overflow-hidden rounded-lg border border-borda bg-cabecalho-tabela">
-                  <video controls preload="metadata" className="block max-h-[540px] w-full bg-black">
-                    <source src={urlVideo} type={arquivo.mimeType ?? 'video/webm'} />
-                    Seu navegador não suporta a reprodução de vídeo HTML5.
-                  </video>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borda px-4 py-2.5 text-xs text-apagado">
-                    <span className="font-semibold text-texto">{arquivo.nome}</span>
-                    <span>{formatarTamanho(arquivo.tamanhoBytes)}</span>
-                  </div>
+            {videos.map((arquivo) => (
+              <div key={arquivo.nome} className="overflow-hidden rounded-lg border border-borda bg-cabecalho-tabela">
+                <VideoDoRegistro registroId={r.id} nome={arquivo.nome} />
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borda px-4 py-2.5 text-xs text-apagado">
+                  <span className="font-semibold text-texto">{arquivo.nome}</span>
+                  <span>{formatarTamanho(arquivo.tamanhoBytes)}</span>
                 </div>
-              );
-            })}
+              </div>
+            ))}
+          </div>
+        </Cartao>
+      )}
+
+      {imagens.length > 0 && (
+        <Cartao className="mt-6 p-6">
+          <div className="flex items-center gap-2">
+            <IconeCamera className="text-marinho" />
+            <h2 className="text-lg font-bold">{imagens.length === 1 ? 'Imagem capturada' : 'Imagens capturadas'}</h2>
+          </div>
+          <div className="mt-4 space-y-4">
+            {imagens.map((arquivo) => (
+              <div key={arquivo.nome} className="overflow-hidden rounded-lg border border-borda bg-cabecalho-tabela">
+                <ImagemDoRegistro registroId={r.id} nome={arquivo.nome} />
+              </div>
+            ))}
           </div>
         </Cartao>
       )}

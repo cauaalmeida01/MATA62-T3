@@ -45,7 +45,7 @@ export function criarApiHttp(base = '/api'): VeriditApi {
     detalharRegistro: (token, id) => chamar(`/registros/${encodeURIComponent(id)}`, { token }),
     baixarRelatorio: (token, id) => baixar(`/registros/${encodeURIComponent(id)}/relatorio.pdf`, token, `relatorio-${id}.pdf`),
     baixarPacote: (token, id) => baixar(`/registros/${encodeURIComponent(id)}/pacote.zip`, token, `veridit-${id}.zip`),
-    urlArquivoRegistro: (registroId, arquivo) =>
-      arquivo.url ?? `${base}/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(arquivo.nome)}`,
+    baixarArquivoRegistro: async (token, registroId, nome) =>
+      (await baixar(`/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(nome)}`, token, nome)).conteudo,
   };
 }
