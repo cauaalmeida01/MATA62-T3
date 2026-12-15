@@ -14,7 +14,7 @@ Os serviços e componentes seguem o documento do Grupo 4 (`docs/arquitetura/Docu
 
 ## 2. Rotas públicas (passam pelo Nginx)
 
-Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devolvem dados do próprio usuário.
+Todas, menos cadastro, login e recuperação de senha, exigem `Authorization: Bearer <token>` e só devolvem dados do próprio usuário.
 
 | Método e rota | Serviço | REQ | O que faz |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `POST /api/senhas/recuperacao` | contas-api | REQ02 | `{ email }` → **sempre** `202`, exista ou não a conta. Se existir, gera um token de 32 bytes (o banco guarda só o SHA-256), válido por 30 min e de uso único, e publica `RECUPERACAO_SENHA` na fila `notificacoes` com o link `WEB_URL/nova-senha?token=...` |
 | `POST /api/senhas/redefinicao` | contas-api | REQ02 | `{ token, novaSenha (mín. 8) }` → `204`; token inexistente, vencido ou já usado → `422 REGRA_VIOLADA` (mesma mensagem para os três). Ao trocar, os outros links abertos do usuário deixam de valer |
 | `GET /api/creditos/saldo` | creditos-api | — | `{ disponivel, reservado }` |
-| `POST /api/solicitacoes` | registro-api | REQ08 | `{ url, titulo, modo: "TELA" }` → `202 { solicitacaoId, status: "PENDENTE" }` |
+| `POST /api/solicitacoes` | registro-api | REQ08 | `{ url, titulo, modo: "TELA" \| "VIDEO" }` → `202 { solicitacaoId, status: "PENDENTE" }` |
 | `GET /api/solicitacoes/:id` | registro-api | REQ08 | Status: `PENDENTE`, `PROCESSANDO`, `CONCLUIDA` ou `FALHOU` |
 | `GET /api/registros` | relatorios-api | REQ12 | Lista os registros concluídos do usuário, mais novos primeiro: `[{ id, url, titulo, modo, inicio, fim, carimbo: { fonte, horario }, criadoEm }]`; `modo` é `TELA` ou `VIDEO` |
 | `GET /api/registros/:id` | relatorios-api | REQ13 | Os campos da lista + `solicitacaoId`, `evidenciaId`, `manifestoSha256`, `arquivos: [{ nome, tipo, sha256, tamanhoBytes }]`. Registro de outro usuário responde `404` |
