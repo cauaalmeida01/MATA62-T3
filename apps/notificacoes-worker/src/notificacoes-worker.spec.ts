@@ -85,12 +85,27 @@ describe('EnviarNotificacaoUseCase (comp. 08, REQ11b)', () => {
     expect(enviador.enviados).toHaveLength(1);
     const email = enviador.enviados[0];
     expect(email.para).toEqual({ email: 'ana@exemplo.com', nome: 'Ana Souza' });
-    expect(email.assunto).toBe('Registro concluído: Post ofensivo');
+    expect(email.assunto).toBe('Sua captura de tela foi concluída: Post ofensivo');
     expect(email.texto).toContain('https://exemplo.com/post?a=1&b=<2>');
     expect(email.texto).toContain(HASH);
     expect(email.texto).toContain('12/11/2026');
     expect(email.texto).toContain('http://localhost:8080/registros/reg-1');
     expect(enviadas.ids.has(concluido().eventoId)).toBe(true);
+  });
+
+  it.each([
+    ['TELA', 'Sua captura de tela foi concluída'],
+    ['VIDEO', 'Sua gravação em vídeo foi concluída'],
+    [undefined, 'Sua captura de tela foi concluída'],
+  ])('modo %s: assunto, texto e HTML dizem "%s" (REQ11b e REQ10)', async (modo, frase) => {
+    const { enviador, casoDeUso } = montar();
+
+    await casoDeUso.executar(concluido({ dados: { ...concluido().dados, modo } }));
+
+    const email = enviador.enviados[0];
+    expect(email.assunto).toBe(`${frase}: Post ofensivo`);
+    expect(email.texto).toContain(frase);
+    expect(email.html).toContain(frase);
   });
 
   it('escapa no HTML o que veio do usuário', async () => {

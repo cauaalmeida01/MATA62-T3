@@ -3,8 +3,8 @@ import { eventoIdDeterministico, IPublicadorNotificacao, PUBLICADOR_NOTIFICACAO 
 import { Registro } from '../dominio/registro';
 
 /**
- * REQ11b: avisa o dono por e-mail que o registro foi concluído, publicando
- * REGISTRO_CONCLUIDO na fila `notificacoes` (ADR-016).
+ * REQ11b (tela) e REQ10 (vídeo): avisa o dono por e-mail que o registro foi concluído,
+ * publicando REGISTRO_CONCLUIDO na fila `notificacoes` (ADR-016).
  *
  * - O eventoId vem do registroId: concluir de novo o mesmo registro publica o mesmo
  *   eventoId, e o notificacoes-worker manda um e-mail só.
@@ -28,6 +28,7 @@ export class AvisarConclusaoRegistro {
           registroId: dados.id,
           url: dados.url,
           titulo: dados.titulo,
+          modo: dados.modo,
           concluidoEm: dados.criadoEm.toISOString(),
           tipoCarimbo: dados.carimbo.fonte,
           hashManifesto: dados.manifestoSha256,
