@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { AcessoNegado, RegraDeNegocioViolada } from '@app/compartilhado';
+import { AcessoNegado, RegraDeNegocioViolada, RecursoNaoEncontrado } from '@app/compartilhado';
 import { SelarEvidenciaUseCase, serializarManifesto } from './aplicacao/selar-evidencia.use-case';
 import { EvidenciasController } from './apresentacao/evidencias.controller';
+import { ObterArquivoEvidenciaUseCase } from './aplicacao/obter-arquivo-evidencia.use-case';
 import {
   ArquivoRecebido, CarimboTempo, IArmazenamentoEvidencia, ICarimbadorTempo,
   IEvidenciaRepository, limiteUploadEvidenciaBytes, MetadadosEvidencia, PacoteSelado,
@@ -144,13 +145,39 @@ describe('Controller HTTP interno', () => {
     const executar = jest.fn().mockResolvedValue({ evidenciaId: 'abc' });
     const controller = new EvidenciasController(
       { executar } as unknown as SelarEvidenciaUseCase,
-      {} as never,
-      {} as never,
+      {} as ObterArquivoEvidenciaUseCase,
     );
     const upload = [{ originalname: 'screenshot.png', mimetype: 'image/png', buffer: arquivos[0].conteudo }];
     await expect(controller.criar('invalido', JSON.stringify(metadados), upload)).rejects.toThrow(AcessoNegado);
     await expect(controller.criar('um-segredo-forte', JSON.stringify(metadados), upload)).resolves.toEqual({ evidenciaId: 'abc' });
     expect(executar).toHaveBeenCalledWith(metadados, [{ nome: 'screenshot.png', mimeType: 'image/png', conteudo: arquivos[0].conteudo }]);
+  });
+});
+
+describe('Recuperação de arquivos de evidência', () => {
+  const chaveOriginal = process.env.EVIDENCIA_INTERNAL_KEY;
+  afterAll(() => {
+    if (chaveOriginal === undefined) delete process.env.EVIDENCIA_INTERNAL_KEY;
+    else process.env.EVIDENCIA_INTERNAL_KEY = chaveOriginal;
+  });
+  it('retorna 403 para chave interna incorreta', async () => {
+    process.env.EVIDENCIA_INTERNAL_KEY = 'segredo-correto';
+    const controller = new EvidenciasController({} as SelarEvidenciaUseCase, {} as ObterArquivoEvidenciaUseCase);
+    await expect(controller.obterArquivo('incorreta', metadados.solicitacaoId, 'manifesto.json')).rejects.toThrow(AcessoNegado);
+  });
+
+  it('retorna 404 quando o arquivo solicitado não existe', async () => {
+    const repo: jest.Mocked<IEvidenciaRepository> = {
+      buscarPorSolicitacao: jest.fn().mockResolvedValue({
+        userId: metadados.userId,
+        pacote: { evidenciaId: 'evidencia-id', manifestoSha256: 'a'.repeat(64), carimbo: carimboLocal, arquivos: [] },
+      }),
+      salvar: jest.fn(),
+    };
+    const armazenamento = { gravar: jest.fn(), obter: jest.fn() } as unknown as IArmazenamentoEvidencia;
+    const caso = new ObterArquivoEvidenciaUseCase(repo, armazenamento);
+    await expect(caso.executar(metadados.solicitacaoId, 'inexistente.png')).rejects.toBeInstanceOf(RecursoNaoEncontrado);
+    expect(armazenamento.obter).not.toHaveBeenCalled();
   });
 });
 

@@ -28,7 +28,7 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `GET /api/solicitacoes/:id` | registro-api | REQ08 | Status: `PENDENTE`, `PROCESSANDO`, `CONCLUIDA` ou `FALHOU` |
 | `GET /api/registros` | relatorios-api | REQ12 | Lista os registros concluídos do usuário, mais novos primeiro: `[{ id, url, titulo, inicio, fim, carimbo: { fonte, horario }, criadoEm }]` |
 | `GET /api/registros/:id` | relatorios-api | REQ13 | Os campos da lista + `solicitacaoId`, `evidenciaId`, `manifestoSha256`, `arquivos: [{ nome, tipo, sha256, tamanhoBytes }]`. Registro de outro usuário responde `404` |
-| `GET /api/registros/:id/pacote.zip` | relatorios-api | REQ15 | Baixa ZIP autenticado com os arquivos originais em `arquivos/`, `manifesto.json`, `carimbo.tsr` quando houver token RFC 3161 e `LEIA-ME.txt`. Registro de outro usuário responde `404` |
+| `GET /api/registros/:id/pacote.zip` | relatorios-api | REQ15 | Baixa ZIP autenticado com os arquivos originais em `arquivos/`, `manifesto.json`, `carimbo.tst` quando houver token RFC 3161 e `LEIA-ME.txt`. Registro de outro usuário responde `404` |
 
 ## 3. Rotas internas (só entre serviços)
 
@@ -39,7 +39,7 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `POST /api/internal/reservas/:id/efetivar` | creditos-api | relatorios-api | `200 { reservaId, status: "EFETIVADA" }`; se já efetivada → `200` (idempotente); se liberada → `409`; inexistente → `404` |
 | `POST /api/internal/reservas/:id/liberar` | creditos-api | captura-worker (DLQ) e reconciliação | corpo opcional `{ motivo }` → `200 { reservaId, status: "LIBERADA" }`; se já liberada → `200`; se efetivada → `409`; inexistente → `404` |
 | `POST /api/internal/evidencias` | evidencia-api | captura-worker | Cabeçalho obrigatório: `x-internal-api-key` (valor de `EVIDENCIA_INTERNAL_KEY`). `multipart/form-data`: `metadados` (JSON abaixo) + arquivos repetidos no campo `arquivos`; tipos aceitos: `TELA`, `VIDEO` (`video/webm`), `HAR` e `HTML` → `201` com o pacote selado |
-| `GET /api/internal/evidencias/:solicitacaoId/arquivos/:nome` | evidencia-api | relatorios-api | Cabeçalho obrigatório `x-internal-api-key`. Recupera por streaming o arquivo original, `manifesto.json` ou `carimbo.tsr` (mapeado ao objeto legado `carimbo.tst`). Acesso somente pela rede interna Docker. |
+| `GET /api/internal/evidencias/:solicitacaoId/arquivos/:nome` | evidencia-api | relatorios-api | Cabeçalho obrigatório `x-internal-api-key`. Recupera por streaming o arquivo original, `manifesto.json` ou `carimbo.tst` (mapeado ao objeto legado `carimbo.tst`). Acesso somente pela rede interna Docker. |
 | `POST /api/internal/registros/:solicitacaoId/conclusao` | relatorios-api | captura-worker | `{ userId, reservaId, url, titulo, inicio, fim, pacote }` → `201 { registroId }`; repetida → `200` com o mesmo `registroId`. Depois de concluir, publica `REGISTRO_CONCLUIDO` na fila `notificacoes` (seção 4) |
 | `GET /api/internal/usuarios/:id/contato` | contas-api | notificacoes-worker | `200 { nome, email }`; usuário inexistente (ou id que não é UUID) → `404 NAO_ENCONTRADO`. Só nome e e-mail: nada de CPF, OAB ou telefone |
 
@@ -68,7 +68,7 @@ Pacote selado devolvido pela evidencia-api:
 }
 ```
 
-`carimbo.fonte` é `FREETSA` ou `RELOGIO_LOCAL`, quando a FreeTSA não responde. O relatório precisa mostrar qual foi usada. O pacote ZIP inclui o token RFC 3161 como `carimbo.tsr` somente quando a fonte é `FREETSA`; o armazenamento histórico usa a chave `carimbo.tst`.
+`carimbo.fonte` é `FREETSA` ou `RELOGIO_LOCAL`, quando a FreeTSA não responde. O relatório precisa mostrar qual foi usada. O pacote ZIP inclui o token RFC 3161 como `carimbo.tst` somente quando a fonte é `FREETSA`; o armazenamento histórico usa a chave `carimbo.tst`.
 
 ## 4. Filas (ElasticMQ, API do SQS)
 
@@ -174,5 +174,7 @@ A validação fica na biblioteca `compartilhado` (pacote "autorização" da Figu
 - **relatorios-api:** Prisma 6, com `apps/relatorios-api/prisma/schema.prisma` e migrações versionadas em `apps/relatorios-api/prisma/migrations`, aplicadas ao subir o contêiner (`infra/docker/iniciar.sh`). Usa `DATABASE_URL_RELATORIOS` (terminada em `?schema=relatorios`), para a tabela `_prisma_migrations` ficar no próprio esquema. Para consultar `compartilhado.tokens_revogados` (logout), usa o mesmo `BancoPostgres` + `PostgresTokensRevogados` dos outros serviços.
 
 ## 7. Pacote de preservação (REQ15)
+
+A geração do ZIP fica isolada em `PacoteZipService`, que depende da porta `IEvidenciaArquivosClient`; `EvidenciaArquivosClientHttp` concentra a comunicação HTTP e recebe URL/chave pela raiz de composição. Na `evidencia-api`, `ObterArquivoEvidenciaUseCase` resolve os metadados e o objeto no storage, mantendo o controller restrito à autenticação interna e à resposta HTTP.
 
 A rota pública `GET /api/registros/:id/pacote.zip` autentica o usuário e valida a propriedade do registro antes de iniciar o ZIP. A `relatorios-api` não consulta o schema `evidencia` nem o RustFS: recupera cada objeto pela rota interna da `evidencia-api`, autenticada por `x-internal-api-key`. O ZIP contém os bytes originais, o manifesto e, quando emitido por autoridade RFC 3161, o token de carimbo. O `LEIA-ME.txt` orienta a conferência SHA-256 e a validação OpenSSL. A rota interna não é publicada pelo Nginx.
