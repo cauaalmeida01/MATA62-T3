@@ -78,6 +78,7 @@ export function DetalheRegistro() {
           <h2 className="text-lg font-bold">Informações</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <Dado termo="Título">{r.titulo || 'Sem título'}</Dado>
+            <Dado termo="Modo">{r.modo === 'VIDEO' ? 'Vídeo' : 'Tela'}</Dado>
             <Dado termo="Início">{formatarData(r.inicio)}</Dado>
             <Dado termo="Fim">{formatarData(r.fim)}</Dado>
             <Dado termo="Duração">{formatarDuracao(r.inicio, r.fim)}</Dado>

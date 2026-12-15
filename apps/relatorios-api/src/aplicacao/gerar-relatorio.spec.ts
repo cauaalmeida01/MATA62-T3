@@ -86,6 +86,12 @@ describe('GerarRelatorioRegistro (REQ14)', () => {
     expect(gerador.recebido?.miniatura).toBeUndefined();
   });
 
+  it('usa o modo guardado no registro, e não o que os arquivos sugerem', async () => {
+    const video = await repositorio.salvar(Registro.criar(novoRegistro({ solicitacaoId: 'sol-modo', modo: 'VIDEO' })));
+    await caso.executar(video.id, 'user-1');
+    expect(gerador.recebido?.modo).toBe('VIDEO');
+  });
+
   it('captura em vídeo: modo VIDEO e nenhuma miniatura pedida', async () => {
     const video = await repositorio.salvar(
       Registro.criar(

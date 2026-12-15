@@ -93,6 +93,7 @@ export interface ConclusaoRegistroPayload {
   reservaId: string;
   url: string;
   titulo: string;
+  modo: ModoCaptura;
   inicio: string;
   fim: string;
   pacote: PacoteEvidenciaSelado;

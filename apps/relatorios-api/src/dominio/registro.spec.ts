@@ -29,4 +29,18 @@ describe('Registro', () => {
     registro.paraDados().arquivos[0].nome = 'alterado';
     expect(registro.paraDados().arquivos[0].nome).toBe('tela-1.png');
   });
+
+  it('guarda o modo informado na conclusão', () => {
+    expect(Registro.criar(novoRegistro({ modo: 'VIDEO' })).paraDados().modo).toBe('VIDEO');
+  });
+
+  it('sem modo (mensagem antiga), deduz dos arquivos', () => {
+    const video = { nome: 'captura.webm', tipo: 'VIDEO', sha256: 'f'.repeat(64), tamanhoBytes: 1, chave: 'k' };
+    expect(Registro.criar(novoRegistro()).paraDados().modo).toBe('TELA');
+    expect(Registro.criar(novoRegistro({ arquivos: [video] })).paraDados().modo).toBe('VIDEO');
+  });
+
+  it('recusa modo desconhecido', () => {
+    expect(() => Registro.criar(novoRegistro({ modo: 'AUDIO' as never }))).toThrow('Modo de captura desconhecido');
+  });
 });

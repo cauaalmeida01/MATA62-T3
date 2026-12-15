@@ -114,6 +114,18 @@ describe('Rotas da relatorios-api', () => {
     expect(creditos.efetivadas).toEqual([corpo.reservaId]);
   });
 
+  it('conclusão com modo: lista e detalhe devolvem o modo; sem modo, é deduzido; inválido dá 400', async () => {
+    const video = await (await concluir(randomUUID(), { ...conclusao(ana), modo: 'VIDEO' })).json();
+    const antiga = await (await concluir(randomUUID(), conclusao(ana))).json();
+
+    expect((await (await get(`/registros/${video.registroId}`, token(ana))).json()).modo).toBe('VIDEO');
+    expect((await (await get(`/registros/${antiga.registroId}`, token(ana))).json()).modo).toBe('TELA');
+    const lista: { id: string; modo: string }[] = await (await get('/registros', token(ana))).json();
+    expect(lista.find((r) => r.id === video.registroId)?.modo).toBe('VIDEO');
+
+    expect((await concluir(randomUUID(), { ...conclusao(ana), modo: 'AUDIO' })).status).toBe(400);
+  });
+
   it('conclusão com corpo inválido responde 400 DADOS_INVALIDOS', async () => {
     const resposta = await concluir(randomUUID(), { ...conclusao(ana), pacote: { arquivos: [] } });
     expect(resposta.status).toBe(400);

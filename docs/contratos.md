@@ -26,7 +26,7 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `GET /api/creditos/saldo` | creditos-api | — | `{ disponivel, reservado }` |
 | `POST /api/solicitacoes` | registro-api | REQ08 | `{ url, titulo, modo: "TELA" }` → `202 { solicitacaoId, status: "PENDENTE" }` |
 | `GET /api/solicitacoes/:id` | registro-api | REQ08 | Status: `PENDENTE`, `PROCESSANDO`, `CONCLUIDA` ou `FALHOU` |
-| `GET /api/registros` | relatorios-api | REQ12 | Lista os registros concluídos do usuário, mais novos primeiro: `[{ id, url, titulo, inicio, fim, carimbo: { fonte, horario }, criadoEm }]` |
+| `GET /api/registros` | relatorios-api | REQ12 | Lista os registros concluídos do usuário, mais novos primeiro: `[{ id, url, titulo, modo, inicio, fim, carimbo: { fonte, horario }, criadoEm }]`; `modo` é `TELA` ou `VIDEO` |
 | `GET /api/registros/:id` | relatorios-api | REQ13 | Os campos da lista + `solicitacaoId`, `evidenciaId`, `manifestoSha256`, `arquivos: [{ nome, tipo, sha256, tamanhoBytes }]`. Registro de outro usuário responde `404` |
 | `GET /api/registros/:id/relatorio.pdf` | relatorios-api | REQ14 | `200 application/pdf` (`Content-Disposition: attachment; filename="relatorio-:id.pdf"`, `Cache-Control: no-store`) com os dados do REQ13 + modo e duração, miniatura do screenshot e aviso quando o carimbo é `RELOGIO_LOCAL`. Sem CPF, telefone ou qualquer dado do dono. Mesma checagem de dono do REQ13: registro de outro usuário responde `404` |
 | `GET /api/registros/:id/pacote.zip` | relatorios-api | REQ15 | Baixa ZIP autenticado com os arquivos originais em `arquivos/`, `manifesto.json`, `carimbo.tst` quando houver token RFC 3161 e `LEIA-ME.txt`. Registro de outro usuário responde `404` |
@@ -41,7 +41,7 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `POST /api/internal/reservas/:id/liberar` | creditos-api | captura-worker (DLQ) e reconciliação | corpo opcional `{ motivo }` → `200 { reservaId, status: "LIBERADA" }`; se já liberada → `200`; se efetivada → `409`; inexistente → `404` |
 | `POST /api/internal/evidencias` | evidencia-api | captura-worker | Cabeçalho obrigatório: `x-internal-api-key` (valor de `EVIDENCIA_INTERNAL_KEY`). `multipart/form-data`: `metadados` (JSON abaixo) + arquivos repetidos no campo `arquivos`; tipos aceitos: `TELA`, `VIDEO` (`video/webm`), `HAR` e `HTML` → `201` com o pacote selado |
 | `GET /api/internal/evidencias/:solicitacaoId/arquivos/:nome` | evidencia-api | relatorios-api | Cabeçalho obrigatório `x-internal-api-key`. Recupera por streaming o arquivo original, `manifesto.json` ou `carimbo.tst` (mapeado ao objeto legado `carimbo.tst`). Acesso somente pela rede interna Docker. |
-| `POST /api/internal/registros/:solicitacaoId/conclusao` | relatorios-api | captura-worker | `{ userId, reservaId, url, titulo, inicio, fim, pacote }` → `201 { registroId }`; repetida → `200` com o mesmo `registroId`. Depois de concluir, publica `REGISTRO_CONCLUIDO` na fila `notificacoes` (seção 4) |
+| `POST /api/internal/registros/:solicitacaoId/conclusao` | relatorios-api | captura-worker | `{ userId, reservaId, url, titulo, modo, inicio, fim, pacote }` → `201 { registroId }`; repetida → `200` com o mesmo `registroId`. `modo` é `TELA` ou `VIDEO` (outro valor → `400`); se faltar (mensagem antiga na fila), é deduzido dos arquivos do pacote. Depois de concluir, publica `REGISTRO_CONCLUIDO` na fila `notificacoes` (seção 4) |
 | `GET /api/internal/usuarios/:id/contato` | contas-api | notificacoes-worker | `200 { nome, email }`; usuário inexistente (ou id que não é UUID) → `404 NAO_ENCONTRADO`. Só nome e e-mail: nada de CPF, OAB ou telefone |
 
 Metadados enviados com as evidências:
@@ -163,7 +163,7 @@ A validação fica na biblioteca `compartilhado` (pacote "autorização" da Figu
 | `registro` (registro-api e captura-worker) | `solicitacoes` | `id`, `user_id`, `url`, `titulo`, `modo`, `status`, `reserva_id`, `ultimo_erro`, `criada_em`, `atualizada_em` |
 | `evidencia` (evidencia-api) | `evidencias` | `id`, `solicitacao_id`, `manifesto_sha256`, `carimbo_fonte`, `carimbo_horario`, `carimbo_token`, `criada_em` |
 | `evidencia` | `arquivos` | `id`, `evidencia_id`, `nome`, `tipo`, `sha256`, `tamanho_bytes`, `chave` |
-| `relatorios` (relatorios-api) | `registros` | `id`, `solicitacao_id` (único), `user_id`, `reserva_id`, `url`, `titulo`, `inicio`, `fim`, `evidencia_id`, `manifesto_sha256`, `carimbo_fonte`, `carimbo_horario`, `criado_em`; somente inclusão |
+| `relatorios` (relatorios-api) | `registros` | `id`, `solicitacao_id` (único), `user_id`, `reserva_id`, `url`, `titulo`, `modo` (default `TELA`), `inicio`, `fim`, `evidencia_id`, `manifesto_sha256`, `carimbo_fonte`, `carimbo_horario`, `criado_em`; somente inclusão |
 | `relatorios` | `registro_arquivos` | `id`, `registro_id`, `nome`, `tipo`, `sha256`, `tamanho_bytes`, `chave`; cópia dos arquivos do pacote selado, para o REQ13 não depender da evidencia-api |
 | `notificacoes` (notificacoes-worker) | `enviadas` | `evento_id` (PK), `tipo`, `enviado_em`; um registro por e-mail enviado (idempotência) |
 | `compartilhado` (biblioteca) | `tokens_revogados` | `jti` (PK), `expira_em` |

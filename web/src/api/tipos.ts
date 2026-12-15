@@ -34,6 +34,7 @@ export interface RegistroResumo {
   id: string;
   url: string;
   titulo: string;
+  modo: ModoCaptura;
   inicio: string;
   fim: string;
   carimbo: { fonte: FonteCarimbo; horario: string };

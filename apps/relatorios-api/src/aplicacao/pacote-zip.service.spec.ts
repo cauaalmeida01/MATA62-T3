@@ -16,7 +16,7 @@ function registro(): DadosRegistro {
   return {
     id: 'registro-id', solicitacaoId: '11111111-1111-4111-8111-111111111111',
     userId: '22222222-2222-4222-8222-222222222222', reservaId: 'reserva-id',
-    url: 'https://exemplo.org', titulo: 'Evidência', inicio: new Date('2026-12-01T10:00:00Z'),
+    url: 'https://exemplo.org', titulo: 'Evidência', modo: 'TELA', inicio: new Date('2026-12-01T10:00:00Z'),
     fim: new Date('2026-12-01T10:01:00Z'), evidenciaId: 'evidencia-id', manifestoSha256: sha256(manifesto),
     carimbo: { fonte: 'RELOGIO_LOCAL', horario: new Date('2026-12-01T10:01:01Z') },
     arquivos: [{ nome: 'captura.html', tipo: 'HTML', sha256: sha256(conteudoArquivo), tamanhoBytes: conteudoArquivo.length, chave: 'nao-usada-pelo-client' }],

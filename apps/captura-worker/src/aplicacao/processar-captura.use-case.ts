@@ -101,6 +101,7 @@ export class ProcessarCapturaUseCase {
           reservaId: mensagem.reservaId,
           url: mensagem.url,
           titulo: mensagem.titulo,
+          modo: mensagem.modo,
           inicio: inicioIso,
           fim: fimIso,
           pacote: pacoteSelado,

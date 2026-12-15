@@ -14,7 +14,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { FONTES_CARIMBO, FonteCarimbo } from '../dominio/registro';
+import { FONTES_CARIMBO, FonteCarimbo, ModoCaptura, MODOS_CAPTURA } from '../dominio/registro';
 
 /** Corpo de POST /api/internal/registros/:solicitacaoId/conclusao (docs/contratos.md, seção 3). */
 
@@ -56,6 +56,11 @@ export class ConclusaoDto {
   @IsUUID() reservaId!: string;
   @IsUrl({ require_tld: false }) url!: string;
   @IsString() titulo!: string;
+
+  // Opcional: mensagens que já estavam na fila antes deste campo concluem sem ele.
+  @IsOptional() @IsIn(MODOS_CAPTURA)
+  modo?: ModoCaptura;
+
   @IsDateString() inicio!: string;
   @IsDateString() fim!: string;
 
