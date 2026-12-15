@@ -1,6 +1,6 @@
 # Serviço Evidência — papel C (Pedro)
 
-Implementa `POST /api/internal/evidencias`, conforme `docs/contratos.md`, §3.
+Implementa `POST /api/internal/evidencias` (selagem) e `GET /api/internal/evidencias/:solicitacaoId/arquivos/:nome` (leitura, usada pelo PDF, pelo ZIP e pelo detalhe), conforme `docs/contratos.md`, §3.
 A API tem porta Docker 3004, mas o endpoint interno deve ser chamado pelo `captura-worker` com o segredo `EVIDENCIA_INTERNAL_KEY`. O Nginx não publica a rota.
 
 ## Execução
@@ -20,7 +20,7 @@ O RustFS é iniciado pelo Compose em `http://localhost:9001`; o `s3-init` cria o
 
 ## Operação
 
-Entrada: `multipart/form-data`, campo texto `metadados` JSON com `solicitacaoId`, `userId`, `url`, `inicio`, `fim`; arquivos repetidos no campo `arquivos`, tipos TELA (PNG, `image/png`), HAR (`application/json`) ou HTML (`text/html`). Até 10 arquivos, 25 MiB por arquivo. Nome simples sem `/` ou `..`. O worker já gera `screenshot.png` e `rede.har`, e foi ajustado para enviar `x-internal-api-key`.
+Entrada: `multipart/form-data`, campo texto `metadados` JSON com `solicitacaoId`, `userId`, `url`, `inicio`, `fim`; arquivos repetidos no campo `arquivos`, tipos TELA (PNG, `image/png`), VIDEO (WebM, `video/webm`), HAR (`application/json` ou `application/har+json`) ou HTML (`text/html`). Até 10 arquivos, 50 MB por arquivo (`EVIDENCIA_MAX_UPLOAD_MB`). Nome simples sem `/` ou `..`. O worker já gera `screenshot.png` e `rede.har`, e foi ajustado para enviar `x-internal-api-key`.
 
 Saída HTTP 201:
 
