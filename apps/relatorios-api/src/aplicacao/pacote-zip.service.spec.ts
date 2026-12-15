@@ -51,7 +51,11 @@ describe('PacoteZipService', () => {
       expect(sha256(originalExtraido)).toBe(manifestoJson.arquivos[0].sha256);
       expect(cliente.obterArquivo).toHaveBeenNthCalledWith(1, registro().solicitacaoId, 'captura.html');
       expect(cliente.obterArquivo).toHaveBeenNthCalledWith(2, registro().solicitacaoId, 'manifesto.json');
-      expect(execFileSync('unzip', ['-Z1', arquivoZip]).toString()).toContain('LEIA-ME.txt');
+      const leiaMe = execFileSync('unzip', ['-p', arquivoZip, 'LEIA-ME.txt']).toString('utf8');
+      expect(leiaMe).toContain(
+        'openssl ts -verify -token_in -in carimbo.tst -data manifesto.json -CAfile cacert.pem -untrusted tsa.crt',
+      );
+      expect(leiaMe).toContain('.\\arquivos\\NOME_DO_ARQUIVO');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
