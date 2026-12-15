@@ -142,11 +142,11 @@ Fora do Docker, troque nos endereços do `.env` os nomes `postgres`, `elasticmq`
 
 ## Arquitetura
 
-![Topologia do Veridit no T3](docs/arquitetura/topologia-t3.png)
+![Topologia do Veridit no Trabalho Final](docs/arquitetura/topologia-final.png)
 
-Estilo baseado em serviços (ADR-005 do Grupo 4) rodando na infraestrutura local da [ADR-006](docs/adr/ADR-006-infraestrutura-local.md). A figura é do Trabalho III e ainda não mostra o **notificacoes-worker** nem a fila `notificacoes`. Ele consome essa fila, busca o contato do usuário na contas-api e envia o e-mail pelo Mailpit ([ADR-016](docs/adr/ADR-016-notificacoes-por-fila.md)).
+Estilo baseado em serviços (ADR-005 do Grupo 4) rodando na infraestrutura local da [ADR-006](docs/adr/ADR-006-infraestrutura-local.md). Em laranja, o que entrou no Trabalho Final. O serviço novo é o **notificacoes-worker**: consome a fila `notificacoes`, busca o contato do usuário na contas-api e envia o e-mail pelo Mailpit ([ADR-016](docs/adr/ADR-016-notificacoes-por-fila.md)).
 
-A figura é gerada por `python3 docs/arquitetura/gerar-topologia.py docs/arquitetura/topologia-t3.svg`.
+A figura é gerada por `python3 docs/arquitetura/gerar-topologia-final.py docs/arquitetura/topologia-final.svg`. A do Trabalho III continua em [`topologia-t3.png`](docs/arquitetura/topologia-t3.png).
 
 ## Estrutura
 

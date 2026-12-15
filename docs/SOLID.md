@@ -78,7 +78,7 @@ O `EnviarNotificacaoUseCase` pega o modelo com `this.modelos.get(evento.tipo)`. 
 ### Outros exemplos
 
 - **Vídeo (REQ09):** o `ProcessarCapturaUseCase` escolhe o motor num mapa `modo → IMotorCaptura`, montado no `worker.module.ts`.
-  - Para chegar aí, o caso de uso **mudou uma vez**: recebia um motor só e passou a receber o mapa.
+  - Para chegar aí, o caso de uso **mudou**: recebia um motor só e passou a receber o mapa. Depois ganhou uma linha, que repassa o `modo` na conclusão do registro.
   - A partir daí, um modo novo não muda a escolha do motor. É um motor novo, uma entrada no mapa e o nome do modo nas listas `MODOS_CAPTURA` da registro-api, do captura-worker e da relatorios-api.
 - **Encerrar reserva (creditos-api):** `EncerrarReservaUseCase` guarda o roteiro comum (transação, travas e gravação). `EfetivarReservaUseCase` e `LiberarReservaUseCase` só dizem o que fazer.
 - **Relatório (REQ14):** outra biblioteca de PDF é uma nova classe que implementa `IGeradorRelatorio` e uma linha no `app.module.ts`. O gerador informa o próprio `tipoConteudo` e a `extensao`. Para servir um segundo formato junto com o PDF, seria preciso uma rota nova, porque o caminho atual é `relatorio.pdf`.
