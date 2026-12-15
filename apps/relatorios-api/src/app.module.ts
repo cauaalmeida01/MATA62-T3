@@ -5,9 +5,10 @@ import { AvisarConclusaoRegistro } from './aplicacao/avisar-conclusao';
 import { ConcluirRegistro } from './aplicacao/concluir-registro';
 import { DetalharRegistro, ListarRegistros } from './aplicacao/consultar-registros';
 import { PacoteZipService } from './aplicacao/pacote-zip.service';
-import { CREDITOS_CLIENT, REGISTRO_REPOSITORIO } from './dominio/portas';
+import { CREDITOS_CLIENT, EVIDENCIA_ARQUIVOS_CLIENT, EVIDENCIA_ARQUIVOS_CLIENT_CONFIG, REGISTRO_REPOSITORIO } from './dominio/portas';
 import { ConclusaoController, RegistrosController } from './entrada/registros.controller';
 import { CREDITOS_URL, CreditosClientHttp } from './infra/creditos-client.http';
+import { EvidenciaArquivosClientHttp } from './infra/evidencia-arquivos-client.http';
 import { PrismaService } from './infra/prisma.service';
 import { RegistroRepositorioPrisma } from './infra/registro-repositorio.prisma';
 import { RelatoriosDatabaseService } from './infra/relatorios-database.service';
@@ -32,6 +33,11 @@ import { RelatoriosDatabaseService } from './infra/relatorios-database.service';
     RelatoriosDatabaseService,
     { provide: REGISTRO_REPOSITORIO, useClass: RegistroRepositorioPrisma },
     { provide: CREDITOS_CLIENT, useClass: CreditosClientHttp },
+    { provide: EVIDENCIA_ARQUIVOS_CLIENT_CONFIG, useFactory: () => ({
+      baseUrl: obrigatoria('EVIDENCIA_URL'),
+      chaveInterna: obrigatoria('EVIDENCIA_INTERNAL_KEY'),
+    }) },
+    { provide: EVIDENCIA_ARQUIVOS_CLIENT, useClass: EvidenciaArquivosClientHttp },
     { provide: CREDITOS_URL, useFactory: () => obrigatoria('CREDITOS_URL') },
     { provide: PUBLICADOR_NOTIFICACAO, useFactory: () => new SqsPublicadorNotificacao() },
     {

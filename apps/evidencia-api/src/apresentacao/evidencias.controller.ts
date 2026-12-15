@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
-  NotFoundException,
   Body,
   Controller,
   Headers,
@@ -12,13 +11,12 @@ import {
   Post,
   UploadedFiles,
   UseInterceptors,
-  Inject,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { AcessoNegado } from '@app/compartilhado';
 import { limiteUploadEvidenciaBytes, MetadadosEvidencia } from '../dominio';
 import { SelarEvidenciaUseCase } from '../aplicacao/selar-evidencia.use-case';
-import { ARMAZENAMENTO_EVIDENCIA, EVIDENCIA_REPOSITORY, IArmazenamentoEvidencia, IEvidenciaRepository } from '../dominio';
+import { ObterArquivoEvidenciaUseCase } from '../aplicacao/obter-arquivo-evidencia.use-case';
 
 interface ArquivoMultipart {
   originalname: string;
@@ -30,8 +28,7 @@ interface ArquivoMultipart {
 export class EvidenciasController {
   constructor(
     private readonly selar: SelarEvidenciaUseCase,
-    @Inject(EVIDENCIA_REPOSITORY) private readonly repositorio: IEvidenciaRepository,
-    @Inject(ARMAZENAMENTO_EVIDENCIA) private readonly armazenamento: IArmazenamentoEvidencia,
+    private readonly casoObterArquivo: ObterArquivoEvidenciaUseCase,
   ) {}
 
   @Post()
@@ -70,24 +67,11 @@ export class EvidenciasController {
     @Param('nome') nome: string,
   ) {
     this.validarChaveInterna(chaveRecebida);
-    const evidencia = await this.repositorio.buscarPorSolicitacao(solicitacaoId);
-    if (!evidencia) throw new NotFoundException('Evidência não encontrada');
-    let chave: string;
-    let mimeType = 'application/octet-stream';
-    if (nome === 'manifesto.json') {
-      chave = `evidencias/${evidencia.pacote.evidenciaId}/manifesto.json`;
-      mimeType = 'application/json';
-    } else if (nome === 'carimbo.tsr') {
-      if (!evidencia.pacote.carimbo.tokenBase64) throw new NotFoundException('Carimbo RFC 3161 indisponível');
-      chave = `evidencias/${evidencia.pacote.evidenciaId}/carimbo.tst`;
-      mimeType = 'application/timestamp-token';
-    } else {
-      const arquivo = evidencia.pacote.arquivos.find((item) => item.nome === nome);
-      if (!arquivo) throw new NotFoundException('Arquivo não encontrado');
-      chave = arquivo.chave;
-    }
-    const conteudo = await this.armazenamento.obter(chave);
-    return new StreamableFile(conteudo, { type: mimeType, disposition: `attachment; filename="${nome}"` });
+    const arquivo = await this.casoObterArquivo.executar(solicitacaoId, nome);
+    return new StreamableFile(arquivo.conteudo, {
+      type: arquivo.mimeType,
+      disposition: `attachment; filename="${arquivo.nome}"`,
+    });
   }
 
   private validarChaveInterna(chaveRecebida: string | undefined): void {

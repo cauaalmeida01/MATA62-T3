@@ -1,4 +1,5 @@
 import { Registro } from './registro';
+import { Readable } from 'node:stream';
 
 /**
  * Portas do domínio (DIP): os casos de uso dependem destas abstrações,
@@ -9,6 +10,8 @@ import { Registro } from './registro';
 /** Tokens de injeção: interfaces somem em tempo de execução, os símbolos não. */
 export const REGISTRO_REPOSITORIO = Symbol('RegistroRepositorio');
 export const CREDITOS_CLIENT = Symbol('CreditosClient');
+export const EVIDENCIA_ARQUIVOS_CLIENT = Symbol('EvidenciaArquivosClient');
+export const EVIDENCIA_ARQUIVOS_CLIENT_CONFIG = Symbol('EVIDENCIA_ARQUIVOS_CLIENT_CONFIG');
 
 export interface RegistroRepositorio {
   buscarPorId(id: string): Promise<Registro | null>;
@@ -29,4 +32,14 @@ export interface CreditosClient {
    * Lança ReservaJaLiberada se a reserva foi liberada antes (ex.: pela DLQ).
    */
   efetivar(reservaId: string): Promise<void>;
+}
+
+/** Porta HTTP para recuperar arquivos selados no serviço de evidências. */
+export interface IEvidenciaArquivosClient {
+  obterArquivo(solicitacaoId: string, nome: string): Promise<Readable>;
+}
+
+export interface EvidenciaArquivosClientConfig {
+  baseUrl: string;
+  chaveInterna: string;
 }
