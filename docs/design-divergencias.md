@@ -20,7 +20,7 @@ O front segue o protótipo de telas do Veridit (cores, tipografia, componentes e
 | Recuperar senha e Criar nova senha | REQ02 | Fora da sprint; só entra se sobrar tempo (plano, seção 3) |
 | Comprar créditos, Faturamento, Pagamento e Pagamento confirmado | REQ05, REQ06, REQ07 | Fora da sprint; substituídos pelos créditos iniciais de teste |
 | Sessão de navegação interativa | REQ09 | O grupo usa captura automática pelo `captura-worker` (plano, seção 1) |
-| Relatório em PDF | REQ14 | Fora da sprint |
+| Relatório em PDF | REQ14 | Implementado como download (não é uma tela) |
 
 ## Ajustes nas telas implementadas
 
@@ -64,7 +64,8 @@ O front segue o protótipo de telas do Veridit (cores, tipografia, componentes e
 
 ### Detalhes do registro (REQ13)
 
-- Sem os botões "Baixar relatório (PDF)" e "Baixar pacote .zip": REQ14 e REQ15 estão fora da sprint.
+- Botões "Baixar pacote (ZIP)" (REQ15) e "Baixar relatório (PDF)" (REQ14) logo abaixo do título, os dois no componente `BotaoDownload`.
+- **Relatório em PDF (REQ14):** o protótipo desenha o relatório como uma tela. Aqui ele é só o PDF baixado, com os mesmos dados e hashes do detalhe. O "Modo" é deduzido dos arquivos (ver `desvios-pendentes.md`).
 - Sem "Usuário responsável", "IP do servidor de destino" e "certificado TLS": esses dados não existem no pacote selado do contrato.
 - Sem "Assinatura digital": o plano não implementa assinatura, só hash e carimbo do tempo.
 - **Carimbo do tempo:** o protótipo cita "ACT ICP-Brasil". A implementação usa a FreeTSA, ou o relógio local quando ela não responde (ADR-008, a criar em sala). A tela mostra qual foi usada, como pede o contrato. Quando é o relógio local, o quadro final fica amarelo e explica que a hora não tem atestado de terceiro.

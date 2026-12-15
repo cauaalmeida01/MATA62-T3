@@ -84,6 +84,15 @@ export interface VeriditApi {
   statusSolicitacao(token: string, id: string): Promise<Solicitacao>;
   listarRegistros(token: string): Promise<RegistroResumo[]>;
   detalharRegistro(token: string, id: string): Promise<RegistroDetalhe>;
-  baixarPacote(token: string, id: string): Promise<void>;
+  /** REQ14 — relatório em PDF do registro. Quem salva o arquivo é a tela (BotaoDownload). */
+  baixarRelatorio(token: string, id: string): Promise<ArquivoBaixado>;
+  /** REQ15 — pacote ZIP do registro. Quem salva o arquivo é a tela (BotaoDownload). */
+  baixarPacote(token: string, id: string): Promise<ArquivoBaixado>;
   urlArquivoRegistro(registroId: string, arquivo: ArquivoRegistro): string;
+}
+
+/** Arquivo gerado pelo back para o usuário salvar (relatório, pacote). */
+export interface ArquivoBaixado {
+  conteudo: Blob;
+  nome: string;
 }

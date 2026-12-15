@@ -17,6 +17,7 @@ Escolhemos o fluxo completo de um registro de tela, do cadastro à consulta da e
 | REQ11 Concluir captura de tela | Captura a página (screenshot e HAR), sela a evidência (SHA-256, manifesto, carimbo RFC 3161, Object Lock) e conclui o registro efetivando o crédito | captura-worker, evidencia-api, relatorios-api, creditos-api | 10, 11, 12, 13, 14, 15, 20 | fila `captura`, rotas internas `/api/internal/*` |
 | REQ12 Listar registros realizados | Lista os registros do usuário do token, mais novos primeiro | relatorios-api | 18 | `GET /api/registros` |
 | REQ13 Visualizar detalhes do registro | URL, início, fim, arquivos, hashes e carimbo; registro de outro usuário responde 404 | relatorios-api | 18 | `GET /api/registros/:id` |
+| REQ14 Gerar relatório | PDF com URL, título, modo, início, fim, duração, carimbo, hash do manifesto, arquivos com SHA-256 e tamanho, miniatura do screenshot e aviso quando o carimbo é do relógio local; botão "Baixar relatório (PDF)" no detalhe | relatorios-api | 16 | `GET /api/registros/:id/relatorio.pdf` |
 
 **Atributo de qualidade (Segurança):** só usuários cadastrados acessam. Toda rota, menos cadastro e login, exige o token, validado em cada serviço pela biblioteca `compartilhado`.
 
@@ -28,7 +29,7 @@ Escolhemos o fluxo completo de um registro de tela, do cadastro à consulta da e
 | REQ05 Comprar créditos, REQ06 Efetuar pagamento | Dependem do gateway externo (Mercado Pago / Pix, componentes 03 a 06); o saldo inicial cobre a demonstração |
 | REQ07, REQ10 e REQ11 (e-mail) | Serviço Notificações (componente 08); o Mailpit já está no `docker-compose.yml` |
 | REQ09 Concluir gravação de conteúdo (vídeo) | Entra como um novo motor de captura (`IMotorCaptura`), sem mudar o caso de uso |
-| REQ14 Gerar relatório, REQ15 Gerar zip | Componentes 16 e 17; dependem do registro pronto, que este sprint entrega |
+| REQ15 Gerar zip | Componente 17; depende do registro pronto, que este sprint entrega |
 
 ## Como verificar
 

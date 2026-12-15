@@ -12,6 +12,7 @@ import {
   textoCarimbo,
   useCarregar,
 } from '../componentes/base';
+import { BotaoDownload } from '../componentes/BotaoDownload';
 import { IconeAlerta, IconeCamera, IconeEscudo, IconeVideo } from '../componentes/icones';
 import { useSessao } from '../sessao';
 
@@ -31,8 +32,6 @@ function ehVideo(arquivo: ArquivoRegistro): boolean {
 export function DetalheRegistro() {
   const { id } = useParams();
   const { api, token } = useSessao();
-  const [baixando, setBaixando] = useState(false);
-  const [erroDownload, setErroDownload] = useState<string | null>(null);
   const { dados: r, erro } = useCarregar((t) => api.detalharRegistro(t, id!), [id]);
   const trilha = (
     <>
@@ -67,28 +66,12 @@ export function DetalheRegistro() {
         </span>
       </div>
 
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={baixando || !token}
-          onClick={async () => {
-            if (!token) return;
-            setBaixando(true);
-            setErroDownload(null);
-            try {
-              await api.baixarPacote(token, r.id);
-            } catch (erro) {
-              setErroDownload(erro instanceof Error ? erro.message : 'Não foi possível baixar o pacote');
-            } finally {
-              setBaixando(false);
-            }
-          }}
-          className="rounded-lg bg-marinho px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
-        >
-          {baixando ? 'Preparando ZIP…' : 'Baixar pacote (ZIP)'}
-        </button>
-        {erroDownload && <p role="alert" className="text-sm text-alerta">{erroDownload}</p>}
-      </div>
+      {token && (
+        <div className="mb-6 flex flex-wrap items-start gap-3">
+          <BotaoDownload rotulo="Baixar pacote (ZIP)" variante="primario" baixar={() => api.baixarPacote(token, r.id)} />
+          <BotaoDownload rotulo="Baixar relatório (PDF)" baixar={() => api.baixarRelatorio(token, r.id)} />
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Cartao className="p-6">

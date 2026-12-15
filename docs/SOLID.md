@@ -99,9 +99,11 @@ Camadas da relatorios-api, de dentro para fora:
 
 ```
 dominio/     Registro (entidade), portas (interfaces), erros de domínio   ← não conhece Nest, Prisma nem HTTP
-aplicacao/   ConcluirRegistro, ListarRegistros, DetalharRegistro           ← só depende do domínio
+aplicacao/   ConcluirRegistro, ListarRegistros, DetalharRegistro,
+             GerarRelatorioRegistro                                       ← só depende do domínio
 infra/       RegistroRepositorioPrisma, CreditosClientHttp, PrismaService,
-             RelatoriosDatabaseService (tokens revogados)                 ← implementa as portas
+             RelatoriosDatabaseService (tokens revogados),
+             EvidenciaArquivosClientHttp, PdfKitGeradorRelatorio          ← implementa as portas
 entrada/     controllers e DTOs (autenticação: JwtAuthGuard compartilhado) ← traduz HTTP <-> casos de uso
 app.module   raiz de composição: liga cada porta à sua implementação
 ```
@@ -139,3 +141,13 @@ app.module   raiz de composição: liga cada porta à sua implementação
 ### O — Aberto/fechado
 
 **Onde:** para trocar uma tecnologia, cria-se uma nova implementação da porta e muda-se uma linha em `app.module.ts`, sem editar os casos de uso. Exemplo: a autenticação passou a usar o `JwtAuthGuard` compartilhado (`@app/compartilhado`), que depende da porta `ITokensRevogados`; a relatorios-api só liga essa porta ao `PostgresTokensRevogados` no `app.module.ts`, sem mudar casos de uso.
+
+
+### REQ14 — Relatório em PDF
+
+- **D (inversão de dependência):** `GerarRelatorioRegistro` depende das portas `IGeradorRelatorio` e `IEvidenciaArquivosClient` (`dominio/portas.ts`); a segunda é a mesma que o pacote ZIP (REQ15) usa. Só `infra/pdfkit-gerador-relatorio.ts` importa o PDFKit, e só `infra/evidencia-arquivos-client.http.ts` sabe que a miniatura vem da rota interna da evidencia-api. **Por quê:** trocar a biblioteca de PDF não mexe no caso de uso, e os testes do caso de uso rodam com um gerador falso, sem PDF nem rede.
+- **O (aberto/fechado):** outro formato (HTML, PDF/A assinado) é uma nova classe que implementa `IGeradorRelatorio` e uma linha no `app.module.ts`. O gerador também diz o próprio `tipoConteudo` e a `extensao`, então nem o controller muda.
+- **I (segregação de interfaces) + privacidade:** o gerador recebe `DadosRelatorio`, e não o `Registro` inteiro. É só o que vai impresso: não tem `userId`, `reservaId` nem as chaves do armazenamento. CPF e telefone moram na contas-api e nem chegam à relatorios-api. **Por quê:** o Grupo 4 liga o REQ14 à Privacidade, e o tipo garante que nenhum dado pessoal vá parar no PDF por engano. Um teste confere isso.
+- **S (responsabilidade única):** a checagem de dono do REQ13 virou a função `buscarRegistroDoUsuario`, usada pelo detalhe e pelo relatório. A regra "outro usuário recebe 404" existe num lugar só.
+- **L (substituição de Liskov):** o caso de uso funciona com qualquer implementação de `IEvidenciaArquivosClient`: a HTTP em produção e o dublê em memória nos testes. Se a leitura falhar, o relatório sai sem miniatura em vez de dar erro, porque a miniatura não é prova (os hashes é que são).
+- **No front:** `VeriditApi.baixarRelatorio` e `baixarPacote` devolvem o arquivo (`Blob` + nome), e quem salva é o componente `BotaoDownload`, usado pelos dois botões do detalhe. A camada de API não mexe no DOM (SRP), e um download novo é só mais um `BotaoDownload` (OCP).

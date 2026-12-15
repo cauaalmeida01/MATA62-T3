@@ -1,4 +1,4 @@
-import { ErroApi, VeriditApi } from './tipos';
+import { ArquivoBaixado, ErroApi, VeriditApi } from './tipos';
 
 /** Implementação real: fala com o Nginx (rotas públicas de docs/contratos.md). */
 export function criarApiHttp(base = '/api'): VeriditApi {
@@ -21,6 +21,17 @@ export function criarApiHttp(base = '/api'): VeriditApi {
     return (texto ? JSON.parse(texto) : undefined) as T;
   }
 
+  /** Baixa um arquivo gerado pelo back. O nome vem do Content-Disposition; se faltar, usa o padrão. */
+  async function baixar(caminho: string, token: string, nomePadrao: string): Promise<ArquivoBaixado> {
+    const resposta = await fetch(`${base}${caminho}`, { headers: { authorization: `Bearer ${token}` } });
+    if (!resposta.ok) {
+      const corpo = await resposta.json().catch(() => null);
+      throw new ErroApi(resposta.status, corpo?.erro?.codigo ?? 'ERRO_INTERNO', corpo?.erro?.mensagem ?? 'Não foi possível baixar o arquivo');
+    }
+    const nome = /filename="([^"]+)"/.exec(resposta.headers.get('content-disposition') ?? '')?.[1];
+    return { conteudo: await resposta.blob(), nome: nome ?? nomePadrao };
+  }
+
   return {
     cadastrar: (dados) => chamar('/contas', { metodo: 'POST', corpo: dados }),
     entrar: (email, senha) => chamar('/sessoes', { metodo: 'POST', corpo: { email, senha } }),
@@ -32,22 +43,8 @@ export function criarApiHttp(base = '/api'): VeriditApi {
     statusSolicitacao: (token, id) => chamar(`/solicitacoes/${encodeURIComponent(id)}`, { token }),
     listarRegistros: (token) => chamar('/registros', { token }),
     detalharRegistro: (token, id) => chamar(`/registros/${encodeURIComponent(id)}`, { token }),
-    async baixarPacote(token, id) {
-      const resposta = await fetch(`${base}/registros/${encodeURIComponent(id)}/pacote.zip`, {
-        headers: { authorization: `Bearer ${token}` },
-      });
-      if (!resposta.ok) {
-        const corpo = await resposta.json().catch(() => null);
-        throw new ErroApi(resposta.status, corpo?.erro?.codigo ?? 'ERRO_INTERNO', corpo?.erro?.mensagem ?? 'Não foi possível baixar o pacote');
-      }
-      const blob = await resposta.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `veridit-${id}.zip`;
-      link.click();
-      URL.revokeObjectURL(url);
-    },
+    baixarRelatorio: (token, id) => baixar(`/registros/${encodeURIComponent(id)}/relatorio.pdf`, token, `relatorio-${id}.pdf`),
+    baixarPacote: (token, id) => baixar(`/registros/${encodeURIComponent(id)}/pacote.zip`, token, `veridit-${id}.zip`),
     urlArquivoRegistro: (registroId, arquivo) =>
       arquivo.url ?? `${base}/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(arquivo.nome)}`,
   };

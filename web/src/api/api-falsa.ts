@@ -114,6 +114,12 @@ export function criarApiFalsa(): VeriditApi {
       if (!r || r.dono !== dono(token)) throw new ErroApi(404, 'NAO_ENCONTRADO', 'Registro não encontrado');
       return r;
     },
+    async baixarRelatorio(token, id) {
+      await espera();
+      const r = registros.get(id);
+      if (!r || r.dono !== dono(token)) throw new ErroApi(404, 'NAO_ENCONTRADO', 'Registro não encontrado');
+      return { conteudo: pdfDeDemonstracao(r), nome: `relatorio-${id}.pdf` };
+    },
     async baixarPacote() {
       throw new ErroApi(501, 'NAO_IMPLEMENTADO', 'Download de pacote disponível apenas na API real');
     },
@@ -121,4 +127,28 @@ export function criarApiFalsa(): VeriditApi {
       return arquivo.url ?? `/api/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(arquivo.nome)}`;
     },
   };
+}
+
+/** PDF mínimo e válido para o modo mock: só o título e o hash do manifesto (o PDF de verdade vem da relatorios-api). */
+function pdfDeDemonstracao(r: RegistroDetalhe): Blob {
+  const texto = (t: string) => t.replace(/[\\()]/g, (c) => `\\${c}`).replace(/[^\x20-\x7e]/g, '?');
+  const linhas = ['Veridit - relatorio de demonstracao (modo mock)', `Titulo: ${r.titulo}`, `URL: ${r.url}`, `Hash do manifesto: ${r.manifestoSha256}`];
+  const fluxo = `BT /F1 10 Tf 50 790 Td 14 TL ${linhas.map((l) => `(${texto(l)}) '`).join(' ')} ET`;
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${fluxo.length} >>\nstream\n${fluxo}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const posicoes = objetos.map((obj, i) => {
+    const pos = pdf.length;
+    pdf += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+    return pos;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${posicoes.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Blob([pdf], { type: 'application/pdf' });
 }

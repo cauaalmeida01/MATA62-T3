@@ -1,4 +1,5 @@
 import { Registro } from './registro';
+import { DadosRelatorio } from './relatorio';
 import { Readable } from 'node:stream';
 
 /**
@@ -11,6 +12,7 @@ import { Readable } from 'node:stream';
 export const REGISTRO_REPOSITORIO = Symbol('RegistroRepositorio');
 export const CREDITOS_CLIENT = Symbol('CreditosClient');
 export const EVIDENCIA_ARQUIVOS_CLIENT = Symbol('EvidenciaArquivosClient');
+export const GERADOR_RELATORIO = Symbol('GeradorRelatorio');
 export const EVIDENCIA_ARQUIVOS_CLIENT_CONFIG = Symbol('EVIDENCIA_ARQUIVOS_CLIENT_CONFIG');
 
 export interface RegistroRepositorio {
@@ -42,4 +44,16 @@ export interface IEvidenciaArquivosClient {
 export interface EvidenciaArquivosClientConfig {
   baseUrl: string;
   chaveInterna: string;
+}
+
+/**
+ * REQ14 — gera o relatório do registro. O caso de uso não sabe qual biblioteca
+ * de PDF é usada (DIP); hoje é o PdfKitGeradorRelatorio.
+ */
+export interface IGeradorRelatorio {
+  /** Tipo do conteúdo devolvido, para o cabeçalho HTTP. */
+  readonly tipoConteudo: string;
+  /** Extensão do arquivo, sem o ponto. */
+  readonly extensao: string;
+  gerar(dados: DadosRelatorio): Promise<Buffer>;
 }
