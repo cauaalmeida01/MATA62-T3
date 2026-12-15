@@ -1,6 +1,6 @@
 # ADR-009 — Contexto de navegador novo por captura
 
-- **Status:** Aceita
+- **Status:** Aceita; complementada pela [ADR-017](ADR-017-gravacao-de-video-automatica.md)
 - **Data:** 16/11/2026 (acordada com o Grupo 4 em 10/11/2026)
 - **ADR do T2 afetada:** ADR-001 (Segurança), tática "Limitar exposição (isolamento)" do documento do T2
 

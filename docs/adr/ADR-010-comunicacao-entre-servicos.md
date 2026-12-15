@@ -1,6 +1,6 @@
 # ADR-010 — HTTP interno entre serviços e fila só para a captura
 
-- **Status:** Aceita
+- **Status:** Aceita; item 4 emendado pela [ADR-016](ADR-016-notificacoes-por-fila.md)
 - **Data:** 16/11/2026 (acordada com o Grupo 4 em 10/11/2026)
 - **ADR do T2 relacionada:** complementa a ADR-005 (estilo baseado em serviços); não substitui nenhuma
 

@@ -17,9 +17,23 @@ A tabela acima é do Grupo 4 e fica como está. O documento arquitetural do T2 (
 | ADR 4 - Autenticação e controle de acesso | ADR-001 | Aceita; emendada pela ADR-007 e pela ADR-009 | Login obrigatório, sessão que expira e checagem em cada serviço continuam. O Cognito e o KMS dão lugar a JWT próprio e chaves em variáveis de ambiente (ADR-007); o contêiner efêmero por captura, a um contexto de navegador novo por captura (ADR-009) |
 | ADR 5 - Débito de créditos | ADR-004 | Aceita, sem alteração | Implementada como decidida: reservar, efetivar ou liberar, com DLQ e reconciliação |
 
+### Reavaliação no Trabalho Final (15/12/2026)
+
+As cinco decisões do Grupo 4 continuam valendo. A entrega final acrescentou duas ADRs, com status "Aceita":
+
+| Nesta tabela | No PDF | O que mudou no Trabalho Final |
+|---|---|---|
+| ADR 1 - Estilo arquitetural | ADR-005 | O serviço Notificações foi implementado, com uma fila própria (ADR-016, que emenda a ADR-010) |
+| ADR 2 - Processamento da captura | ADR-002 | A gravação em vídeo usa a mesma fila, conduzida pelo worker (ADR-017). O aviso por e-mail previsto no trade-off (REQ10, REQ11) existe (ADR-016) |
+| ADR 3 - Integridade das evidências | ADR-003 | Sem mudança na decisão. O vídeo também é selado, e o pacote ZIP permite conferir hashes e carimbo fora do sistema |
+| ADR 4 - Autenticação e controle de acesso | ADR-001 | Sem mudança na decisão. A recuperação de senha foi implementada |
+| ADR 5 - Débito de créditos | ADR-004 | Sem mudança |
+
+A avaliação de todas as ADRs, de 001 a 017, está em [`docs/adr/README.md`](docs/adr/README.md#reavaliação-das-decisões-trabalho-final).
+
 ### Emendas propostas em 01/12/2026
 
-A nova demanda do cliente (organizações, créditos compartilhados, isolamento de dados e instalação na infraestrutura do cliente) gerou as ADR-011 a ADR-015, em [`docs/adr/`](docs/adr/README.md). Estão com status "Proposta". As tabelas acima ficam como estão.
+A nova demanda do cliente (organizações, créditos compartilhados, isolamento de dados e instalação na infraestrutura do cliente) gerou as ADR-011 a ADR-015, em [`docs/adr/`](docs/adr/README.md). Estão com status "Proposta" e ficaram fora do escopo da entrega final. As tabelas acima ficam como estão.
 
 | Nesta tabela | No PDF | ADRs novas que a afetam |
 |---|---|---|
