@@ -24,6 +24,9 @@ CREATE INDEX IF NOT EXISTS idx_registro_solicitacoes_status_atualizada_em
   ON registro.solicitacoes (status, atualizada_em);
 `;
 
+/** Número qualquer, só precisa ser o mesmo em quem cria este esquema. */
+const TRAVA_DDL_REGISTRO = 620_301;
+
 @Injectable()
 export class RegistroDatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RegistroDatabaseService.name);
@@ -44,7 +47,10 @@ export class RegistroDatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   async garantirSchema(): Promise<void> {
-    await this.pool.query(DDL_SCHEMA_REGISTRO);
+    // registro-api e captura-worker sobem juntos e criam o mesmo esquema; IF NOT EXISTS não
+    // protege de duas criações simultâneas. Os comandos de uma mesma query formam uma
+    // transação implícita, então a trava vale até o fim do DDL e é solta mesmo se ele falhar.
+    await this.pool.query(`SELECT pg_advisory_xact_lock(${TRAVA_DDL_REGISTRO});\n${DDL_SCHEMA_REGISTRO}`);
     this.logger.log('Schema PostgreSQL "registro" e tabela "registro.solicitacoes" verificados');
   }
 
