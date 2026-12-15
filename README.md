@@ -35,6 +35,22 @@ docker compose up --build
 
 Mais capacidade de captura: `docker compose up --scale captura-worker=3`.
 
+Porta 5432 já ocupada na sua máquina? Ponha `POSTGRES_PORTA_HOST=5433` no `.env`.
+
+### Teste ponta a ponta
+
+Com o stack no ar:
+
+```bash
+npm run e2e
+```
+
+O script (`scripts/e2e.mjs`) faz o caminho de um usuário pelo Nginx: cadastro, captura de tela e de vídeo, PDF, ZIP, e-mails no Mailpit, isolamento entre usuários, recuperação de senha e logout. Cada passo imprime `OK` ou `FALHOU`, e o comando sai com código 1 se algum falhar.
+
+- Precisa de Node.js 22, `unzip` e `openssl`. Não precisa de `npm install`.
+- A captura usa <https://example.com>, então a máquina precisa de internet. Se a FreeTSA não responder, a validação do carimbo vira um aviso e o resto segue.
+- Cada execução cria dois usuários `e2e-...@exemplo.com` e dois registros, e não apaga nada.
+
 ### Desenvolvendo um serviço fora do Docker
 
 ```bash
