@@ -51,7 +51,7 @@ CONFERIR OS ARQUIVOS (Linux/macOS):
 3. Compare o hash calculado com o campo "sha256" correspondente no manifesto.
 
 No Windows PowerShell:
-   Get-FileHash .\arquivos\NOME_DO_ARQUIVO -Algorithm SHA256
+   Get-FileHash .\\arquivos\\NOME_DO_ARQUIVO -Algorithm SHA256
 
 CONFERIR O HASH DO MANIFESTO:
    sha256sum manifesto.json
@@ -59,9 +59,10 @@ Compare o resultado com o SHA-256 informado na tela de detalhes do registro.
 
 VALIDAR O CARIMBO RFC 3161:
 O arquivo carimbo.tst contém o token CMS/DER emitido pela autoridade de carimbo.
-Obtenha a cadeia de certificados confiável da autoridade (por exemplo, tsa-ca.pem) e execute:
-   openssl ts -verify -data manifesto.json -in carimbo.tst -CAfile tsa-ca.pem
-Se a autoridade fornecer certificados intermediários separados, acrescente -untrusted tsa-chain.pem.
+Baixe cacert.pem e tsa.crt de https://freetsa.org/files/ e execute, na pasta do ZIP extraído:
+   openssl ts -verify -token_in -in carimbo.tst -data manifesto.json -CAfile cacert.pem -untrusted tsa.crt
+O resultado esperado é "Verification: OK". O -token_in é necessário porque o arquivo contém só o
+token (TimeStampToken), e não a resposta completa da autoridade.
 A validação depende de uma cadeia de certificados confiável; a presença do arquivo, isoladamente,
 não comprova a validade do carimbo.
 
