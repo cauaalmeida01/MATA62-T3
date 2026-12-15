@@ -5,6 +5,7 @@ import { AvisarConclusaoRegistro } from './aplicacao/avisar-conclusao';
 import { ConcluirRegistro } from './aplicacao/concluir-registro';
 import { DetalharRegistro, ListarRegistros } from './aplicacao/consultar-registros';
 import { GerarRelatorioRegistro } from './aplicacao/gerar-relatorio';
+import { ObterArquivoRegistro } from './aplicacao/obter-arquivo-registro';
 import { PacoteZipService } from './aplicacao/pacote-zip.service';
 import {
   CREDITOS_CLIENT,
@@ -37,6 +38,7 @@ import { RelatoriosDatabaseService } from './infra/relatorios-database.service';
     DetalharRegistro,
     PacoteZipService,
     GerarRelatorioRegistro,
+    ObterArquivoRegistro,
     JwtAuthGuard,
     PrismaService,
     RelatoriosDatabaseService,

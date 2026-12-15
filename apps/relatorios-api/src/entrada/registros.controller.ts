@@ -6,6 +6,7 @@ import { DetalharRegistro, ListarRegistros } from '../aplicacao/consultar-regist
 import { DadosRegistro } from '../dominio/registro';
 import { ConclusaoDto } from './conclusao.dto';
 import { PacoteZipService } from '../aplicacao/pacote-zip.service';
+import { ObterArquivoRegistro } from '../aplicacao/obter-arquivo-registro';
 import { GerarRelatorioRegistro } from '../aplicacao/gerar-relatorio';
 
 /**
@@ -22,6 +23,7 @@ export class RegistrosController {
     private readonly detalhar: DetalharRegistro,
     private readonly pacoteZip: PacoteZipService,
     private readonly gerarRelatorio: GerarRelatorioRegistro,
+    private readonly obterArquivo: ObterArquivoRegistro,
   ) {}
 
   @Get()
@@ -55,6 +57,17 @@ export class RegistrosController {
   ) {
     const registro = await this.detalhar.executar(id, userId);
     await this.pacoteZip.transmitir(registro, resposta);
+  }
+
+  /** Vídeo e screenshot do detalhe (REQ13), em stream. */
+  @Get(':id/arquivos/:nome')
+  @Header('Cache-Control', 'no-store')
+  async baixarArquivo(@Param('id') id: string, @Param('nome') nome: string, @UsuarioAtual('id') userId: string) {
+    const arquivo = await this.obterArquivo.executar(id, userId, nome);
+    return new StreamableFile(arquivo.conteudo, {
+      type: arquivo.tipoConteudo,
+      disposition: `inline; filename="${arquivo.nome}"`,
+    });
   }
 }
 
