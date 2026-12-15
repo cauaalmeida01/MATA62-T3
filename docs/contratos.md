@@ -21,6 +21,8 @@ Todas, menos cadastro e login, exigem `Authorization: Bearer <token>` e só devo
 | `POST /api/contas` | contas-api | REQ01 | `{ nome, email, senha (mín. 8), tipo: "ADVOGADO" \| "COMUM", cpf, oab?, telefone? }` → `201 { id, nome, email, tipo }`; OAB obrigatória para advogado; e-mail ou CPF repetido → `409` |
 | `POST /api/sessoes` | contas-api | REQ03 | `{ email, senha }` → `201 { token, expiraEm }`; credenciais erradas → `403 ACESSO_NEGADO` |
 | `DELETE /api/sessoes/atual` | contas-api | REQ04 | Logout: revoga o token atual → `204` |
+| `POST /api/senhas/recuperacao` | contas-api | REQ02 | `{ email }` → **sempre** `202`, exista ou não a conta. Se existir, gera um token de 32 bytes (o banco guarda só o SHA-256), válido por 30 min e de uso único, e publica `RECUPERACAO_SENHA` na fila `notificacoes` com o link `WEB_URL/nova-senha?token=...` |
+| `POST /api/senhas/redefinicao` | contas-api | REQ02 | `{ token, novaSenha (mín. 8) }` → `204`; token inexistente, vencido ou já usado → `422 REGRA_VIOLADA` (mesma mensagem para os três). Ao trocar, os outros links abertos do usuário deixam de valer |
 | `GET /api/creditos/saldo` | creditos-api | — | `{ disponivel, reservado }` |
 | `POST /api/solicitacoes` | registro-api | REQ08 | `{ url, titulo, modo: "TELA" }` → `202 { solicitacaoId, status: "PENDENTE" }` |
 | `GET /api/solicitacoes/:id` | registro-api | REQ08 | Status: `PENDENTE`, `PROCESSANDO`, `CONCLUIDA` ou `FALHOU` |

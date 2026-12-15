@@ -75,6 +75,10 @@ export interface VeriditApi {
   cadastrar(dados: NovoCadastro): Promise<void>;
   entrar(email: string, senha: string): Promise<Sessao>;
   sair(token: string): Promise<void>;
+  /** REQ02: pede o link por e-mail. Responde igual exista ou não a conta. */
+  recuperarSenha(email: string): Promise<void>;
+  /** REQ02: troca a senha com o token do link. */
+  redefinirSenha(token: string, novaSenha: string): Promise<void>;
   saldo(token: string): Promise<Saldo>;
   solicitarRegistro(token: string, url: string, titulo: string, modo: ModoCaptura): Promise<Solicitacao>;
   statusSolicitacao(token: string, id: string): Promise<Solicitacao>;

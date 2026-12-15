@@ -61,6 +61,10 @@ export class PostgresUsuarioRepository implements IUsuarioRepository {
     return r.rows[0] ? this.paraUsuario(r.rows[0]) : null;
   }
 
+  async atualizarSenha(id: string, senhaHash: string): Promise<void> {
+    await this.db.query('UPDATE contas.usuarios SET senha_hash = $2 WHERE id = $1', [id, senhaHash]);
+  }
+
   private paraUsuario(l: LinhaUsuario): Usuario {
     return new Usuario({
       id: l.id,

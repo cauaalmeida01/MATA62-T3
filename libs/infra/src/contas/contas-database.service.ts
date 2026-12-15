@@ -17,6 +17,17 @@ CREATE TABLE IF NOT EXISTS contas.usuarios (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (tipo <> 'ADVOGADO' OR oab IS NOT NULL)
 );
+
+-- REQ02: links de recuperação de senha. Só o SHA-256 do token; o valor vai apenas no e-mail.
+CREATE TABLE IF NOT EXISTS contas.tokens_recuperacao_senha (
+  token_hash CHAR(64) PRIMARY KEY,
+  usuario_id UUID NOT NULL REFERENCES contas.usuarios(id) ON DELETE CASCADE,
+  expira_em TIMESTAMPTZ NOT NULL,
+  usado_em TIMESTAMPTZ NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS tokens_recuperacao_senha_usuario_idx
+  ON contas.tokens_recuperacao_senha (usuario_id) WHERE usado_em IS NULL;
 ${DDL_TOKENS_REVOGADOS}`;
 
 @Injectable()

@@ -40,3 +40,20 @@ export class LogarDto {
   @IsString()
   senha!: string;
 }
+
+export class SolicitarRecuperacaoSenhaDto {
+  @IsEmail()
+  email!: string;
+}
+
+export class RedefinirSenhaDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  token!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(200)
+  novaSenha!: string;
+}

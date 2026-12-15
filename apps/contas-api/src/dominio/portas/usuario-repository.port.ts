@@ -10,4 +10,6 @@ export interface IUsuarioRepository {
   buscarPorEmail(email: string): Promise<Usuario | null>;
   /** Id que não é UUID devolve null (não existe), em vez de erro do banco. */
   buscarPorId(id: string): Promise<Usuario | null>;
+  /** REQ02: troca o hash da senha. */
+  atualizarSenha(id: string, senhaHash: string): Promise<void>;
 }

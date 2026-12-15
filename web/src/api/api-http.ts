@@ -25,6 +25,8 @@ export function criarApiHttp(base = '/api'): VeriditApi {
     cadastrar: (dados) => chamar('/contas', { metodo: 'POST', corpo: dados }),
     entrar: (email, senha) => chamar('/sessoes', { metodo: 'POST', corpo: { email, senha } }),
     sair: (token) => chamar('/sessoes/atual', { metodo: 'DELETE', token }),
+    recuperarSenha: (email) => chamar('/senhas/recuperacao', { metodo: 'POST', corpo: { email } }),
+    redefinirSenha: (token, novaSenha) => chamar('/senhas/redefinicao', { metodo: 'POST', corpo: { token, novaSenha } }),
     saldo: (token) => chamar('/creditos/saldo', { token }),
     solicitarRegistro: (token, url, titulo, modo = 'TELA') => chamar('/solicitacoes', { metodo: 'POST', token, corpo: { url, titulo, modo } }),
     statusSolicitacao: (token, id) => chamar(`/solicitacoes/${encodeURIComponent(id)}`, { token }),
