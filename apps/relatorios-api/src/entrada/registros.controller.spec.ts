@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { assinarJwt, FiltroErrosDominio, ITokensRevogados, JwtAuthGuard, TOKENS_REVOGADOS } from '@app/compartilhado';
 import { ConcluirRegistro } from '../aplicacao/concluir-registro';
 import { PacoteZipService } from '../aplicacao/pacote-zip.service';
+import { ObterArquivoRegistro } from '../aplicacao/obter-arquivo-registro';
 import { GerarRelatorioRegistro } from '../aplicacao/gerar-relatorio';
 import { pngMinimo, textoDoPdf } from '../aplicacao/testes/pdf';
 import { DetalharRegistro, ListarRegistros } from '../aplicacao/consultar-registros';
@@ -71,6 +72,7 @@ describe('Rotas da relatorios-api', () => {
         DetalharRegistro,
         { provide: PacoteZipService, useValue: { transmitir: jest.fn() } },
         GerarRelatorioRegistro,
+        ObterArquivoRegistro,
         { provide: GERADOR_RELATORIO, useClass: PdfKitGeradorRelatorio },
         // Miniatura: a evidencia-api falsa devolve um PNG pequeno.
         { provide: EVIDENCIA_ARQUIVOS_CLIENT, useValue: { obterArquivo: async () => Readable.from([pngMinimo()]) } },
@@ -197,6 +199,54 @@ describe('Rotas da relatorios-api', () => {
       const texto = await textoDoPdf(Buffer.from(await resposta.arrayBuffer()));
       expect(texto).not.toContain(ana);
       expect(texto).not.toMatch(/CPF|telefone/i);
+    });
+  });
+
+  describe('arquivo do registro (vídeo e screenshot do detalhe)', () => {
+    const arquivo = (nome: string, tipo: string) => ({ nome, tipo, sha256: HASH, tamanhoBytes: 10, chave: `evidencias/x/${nome}` });
+
+    async function registroCompleto() {
+      const corpo = conclusao(ana);
+      corpo.pacote.arquivos = [
+        arquivo('captura.webm', 'VIDEO'),
+        arquivo('tela-1.png', 'TELA'),
+        arquivo('rede.har', 'HAR'),
+        arquivo('pagina.html', 'HTML'),
+      ];
+      return (await (await concluir(randomUUID(), corpo)).json()).registroId as string;
+    }
+
+    it.each([
+      ['captura.webm', 'video/webm'],
+      ['tela-1.png', 'image/png'],
+      ['rede.har', 'application/json'],
+      ['pagina.html', 'text/html'],
+    ])('o dono recebe %s como %s, inline e sem cache', async (nome, tipo) => {
+      const id = await registroCompleto();
+      const resposta = await get(`/registros/${id}/arquivos/${nome}`, token(ana));
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers.get('content-type')).toBe(tipo);
+      expect(resposta.headers.get('content-disposition')).toBe(`inline; filename="${nome}"`);
+      expect(resposta.headers.get('cache-control')).toBe('no-store');
+      expect(Buffer.from(await resposta.arrayBuffer())).toEqual(pngMinimo());
+    });
+
+    it('registro de outro usuário (ou inexistente) dá 404', async () => {
+      const id = await registroCompleto();
+      expect((await get(`/registros/${id}/arquivos/captura.webm`, token(bia))).status).toBe(404);
+      expect((await get(`/registros/${randomUUID()}/arquivos/captura.webm`, token(ana))).status).toBe(404);
+    });
+
+    it.each(['manifesto.json', 'carimbo.tst', 'outro.png', '..%2Frede.har'])('nome fora do pacote dá 404: %s', async (nome) => {
+      const id = await registroCompleto();
+      const resposta = await get(`/registros/${id}/arquivos/${nome}`, token(ana));
+      expect(resposta.status).toBe(404);
+      expect((await resposta.json()).erro.codigo).toBe('NAO_ENCONTRADO');
+    });
+
+    it('sem token dá 403', async () => {
+      const id = await registroCompleto();
+      expect((await get(`/registros/${id}/arquivos/captura.webm`)).status).toBe(403);
     });
   });
 

@@ -8,6 +8,12 @@ export class RegistroNaoEncontrado extends RecursoNaoEncontrado {
   }
 }
 
+export class ArquivoNaoEncontrado extends RecursoNaoEncontrado {
+  constructor() {
+    super('Arquivo não encontrado neste registro');
+  }
+}
+
 /** A reserva foi liberada (a captura foi dada como falha) antes da conclusão chegar. */
 export class ReservaJaLiberada extends Conflito {
   constructor(reservaId: string) {
