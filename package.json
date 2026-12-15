@@ -10,6 +10,7 @@
     "start:dev": "nest start --watch",
     "test": "jest",
     "test:watch": "jest --watch",
+    "e2e": "node scripts/e2e.mjs",
     "prisma:generate": "for s in apps/*/prisma/schema.prisma; do [ -f \"$s\" ] || continue; prisma generate --schema \"$s\" || exit 1; done",
     "postinstall": "npm run --silent prisma:generate",
     "prisma:migrate:relatorios": "prisma migrate deploy --schema apps/relatorios-api/prisma/schema.prisma"
