@@ -34,6 +34,7 @@ export function criarApiFalsa(): VeriditApi {
         evidenciaId: crypto.randomUUID(),
         url: s.url,
         titulo: s.titulo,
+        modo: s.modo,
         inicio: new Date(s.criadaEm).toISOString(),
         fim: agora.toISOString(),
         carimbo: { fonte: registros.size % 3 === 2 ? 'RELOGIO_LOCAL' : 'FREETSA', horario: agora.toISOString() },

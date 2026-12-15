@@ -1,4 +1,4 @@
-import { DadosRegistro, FonteCarimbo } from './registro';
+import { DadosRegistro, FonteCarimbo, ModoCaptura } from './registro';
 
 /**
  * REQ14 — o que vai para o relatório em PDF.
@@ -9,8 +9,6 @@ import { DadosRegistro, FonteCarimbo } from './registro';
  *   e nunca chegam aqui, então não há como irem parar no PDF por engano.
  * - ISP: o gerador depende só do que imprime.
  */
-
-export type ModoCaptura = 'TELA' | 'VIDEO';
 
 export interface ArquivoRelatorio {
   nome: string;
@@ -37,21 +35,12 @@ export interface DadosRelatorio {
   geradoEm: Date;
 }
 
-/**
- * O modo não é guardado na relatorios-api (não faz parte do contrato da conclusão).
- * Ele é deduzido dos arquivos do pacote selado: se tem vídeo, a captura foi em vídeo.
- * Ver docs/desvios-pendentes.md.
- */
-export function deduzirModo(arquivos: { tipo: string }[]): ModoCaptura {
-  return arquivos.some((a) => a.tipo === 'VIDEO') ? 'VIDEO' : 'TELA';
-}
-
 export function montarDadosRelatorio(registro: DadosRegistro, miniatura: Buffer | undefined, agora: Date): DadosRelatorio {
   return {
     registroId: registro.id,
     url: registro.url,
     titulo: registro.titulo,
-    modo: deduzirModo(registro.arquivos),
+    modo: registro.modo,
     inicio: registro.inicio,
     fim: registro.fim,
     duracaoSegundos: Math.max(0, Math.round((registro.fim.getTime() - registro.inicio.getTime()) / 1000)),

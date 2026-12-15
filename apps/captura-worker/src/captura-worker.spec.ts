@@ -260,6 +260,7 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
       reservaId,
       url: mensagemPadrao.url,
       titulo: mensagemPadrao.titulo,
+      modo: 'TELA',
       inicio: '2026-11-11T13:00:01.000Z',
       fim: '2026-11-11T13:00:04.000Z',
       pacote: pacoteSeladoMock,
@@ -282,6 +283,10 @@ describe('captura-worker — Casos de Uso, Consumidores SQS/DLQ e Job de Reconci
       modo: 'VIDEO',
       solicitacaoId,
     });
+    expect(relatoriosClient.concluirRegistro).toHaveBeenCalledWith(
+      solicitacaoId,
+      expect.objectContaining({ modo: 'VIDEO' }),
+    );
     expect(motorCaptura.capturar).not.toHaveBeenCalled();
     expect(evidenciaClient.selarEvidencia).toHaveBeenCalledWith(
       expect.objectContaining({

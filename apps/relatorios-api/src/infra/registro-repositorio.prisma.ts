@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '.prisma/relatorios';
 import { RegistroRepositorio } from '../dominio/portas';
-import { FonteCarimbo, Registro } from '../dominio/registro';
+import { FonteCarimbo, ModoCaptura, Registro } from '../dominio/registro';
 import { PrismaService } from './prisma.service';
 
 type LinhaRegistro = Prisma.RegistroGetPayload<{ include: { arquivos: true } }>;
@@ -42,6 +42,7 @@ export class RegistroRepositorioPrisma implements RegistroRepositorio {
           reservaId: d.reservaId,
           url: d.url,
           titulo: d.titulo,
+          modo: d.modo,
           inicio: d.inicio,
           fim: d.fim,
           evidenciaId: d.evidenciaId,
@@ -85,6 +86,7 @@ function paraEntidade(linha: LinhaRegistro): Registro {
     reservaId: linha.reservaId,
     url: linha.url,
     titulo: linha.titulo,
+    modo: linha.modo as ModoCaptura,
     inicio: linha.inicio,
     fim: linha.fim,
     evidenciaId: linha.evidenciaId,

@@ -23,6 +23,7 @@ model Registro {
   reservaId       String   @map("reserva_id") @db.Uuid
   url             String
   titulo          String
+  modo            String   @default("TELA")
   inicio          DateTime @db.Timestamptz(3)
   fim             DateTime @db.Timestamptz(3)
   evidenciaId     String   @map("evidencia_id") @db.Uuid

@@ -12,6 +12,9 @@ import { RegraDeNegocioViolada } from '@app/compartilhado';
 export type FonteCarimbo = 'FREETSA' | 'RELOGIO_LOCAL';
 export const FONTES_CARIMBO: readonly FonteCarimbo[] = ['FREETSA', 'RELOGIO_LOCAL'];
 
+export const MODOS_CAPTURA = ['TELA', 'VIDEO'] as const;
+export type ModoCaptura = (typeof MODOS_CAPTURA)[number];
+
 export interface Carimbo {
   fonte: FonteCarimbo;
   horario: Date;
@@ -32,6 +35,7 @@ export interface DadosRegistro {
   reservaId: string;
   url: string;
   titulo: string;
+  modo: ModoCaptura;
   inicio: Date;
   fim: Date;
   evidenciaId: string;
@@ -41,9 +45,15 @@ export interface DadosRegistro {
   criadoEm: Date;
 }
 
-export type NovoRegistro = Omit<DadosRegistro, 'id' | 'criadoEm'>;
+/** `modo` é opcional só aqui: mensagens antigas da fila concluem sem ele (ver deduzirModo). */
+export type NovoRegistro = Omit<DadosRegistro, 'id' | 'criadoEm' | 'modo'> & { modo?: ModoCaptura };
 
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
+
+/** Reserva para a conclusão que chega sem `modo`: se o pacote selado tem vídeo, a captura foi em vídeo. */
+export function deduzirModo(arquivos: { tipo: string }[]): ModoCaptura {
+  return arquivos.some((a) => a.tipo === 'VIDEO') ? 'VIDEO' : 'TELA';
+}
 
 export class Registro {
   private constructor(private readonly dados: DadosRegistro) {}
@@ -58,6 +68,8 @@ export class Registro {
     if (!FONTES_CARIMBO.includes(novo.carimbo.fonte)) {
       throw new RegraDeNegocioViolada(`Fonte de carimbo desconhecida: ${novo.carimbo.fonte}`);
     }
+    const modo = novo.modo ?? deduzirModo(novo.arquivos);
+    if (!MODOS_CAPTURA.includes(modo)) throw new RegraDeNegocioViolada(`Modo de captura desconhecido: ${String(modo)}`);
     if (!SHA256_HEX.test(novo.manifestoSha256)) throw new RegraDeNegocioViolada('Hash do manifesto inválido');
     if (novo.arquivos.length === 0) throw new RegraDeNegocioViolada('O registro precisa de ao menos um arquivo de evidência');
     for (const arquivo of novo.arquivos) {
@@ -67,6 +79,7 @@ export class Registro {
     // Hashes sempre em minúsculas, para comparar com o manifesto sem ambiguidade.
     return new Registro({
       ...novo,
+      modo,
       id: randomUUID(),
       criadoEm: agora,
       manifestoSha256: novo.manifestoSha256.toLowerCase(),
