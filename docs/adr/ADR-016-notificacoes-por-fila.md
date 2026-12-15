@@ -1,14 +1,14 @@
 # ADR-016 — Notificações por e-mail assíncronas, por fila
 
-- **Status:** Proposta
-- **Data:** 10/12/2026
-- **ADRs afetadas:** emenda a ADR-010 (fila só para a captura); aplica a ADR-006 (Mailpit no lugar do Amazon SES) ao serviço Notificações (componente 08 do T2)
+- **Status:** Aceita
+- **Data:** 10/12/2026 (revista contra o código final em 15/12/2026)
+- **ADRs afetadas:** emenda o item 4 da ADR-010 ("a fila continua só para a captura"); aplica a ADR-006 (Mailpit no lugar do Amazon SES) ao serviço Notificações (componente 08 do T2)
 
 ## Contexto
 
 O Grupo 4 previu o serviço Notificações (componente 08), que manda e-mails pelo Amazon SES. Três fluxos precisam dele:
 
-- **REQ11b:** avisar o usuário que a captura terminou e a evidência foi selada;
+- **REQ11b e REQ10:** avisar o usuário que a captura de tela ou a gravação em vídeo terminou e a evidência foi selada;
 - o aviso de falha, quando a captura cai na DLQ e o crédito é devolvido;
 - **REQ02:** mandar o link de recuperação de senha.
 
@@ -21,10 +21,11 @@ A ADR-010 decidiu que a fila serve só para a captura e que as outras chamadas e
 - **Uma fila nova, `notificacoes`, com DLQ `notificacoes-dlq`** depois de 3 recebimentos (`infra/elasticmq/elasticmq.conf`), no mesmo formato da fila `captura`.
 - **Quem publica não conhece SQS nem SMTP.** A porta `IPublicadorNotificacao` fica em `libs/compartilhado/src/notificacoes` (como a `ITokensRevogados`) e o adaptador `SqsPublicadorNotificacao` em `libs/infra/src/notificacoes`. O evento é `{ eventoId, tipo, usuarioId?, email?, dados }` (`docs/contratos.md`, seção 4.2).
 - **Um serviço novo, o `notificacoes-worker`**, no molde do captura-worker: consome a fila, resolve o destinatário e envia. Se o evento traz `email`, usa esse; senão busca nome e e-mail na contas-api por uma rota interna (`GET /api/internal/usuarios/:id/contato`), como manda a ADR-010.
-- **Um modelo de e-mail por tipo**, num mapa `tipo → modelo`. Tipo novo é modelo novo no mapa; o caso de uso e o consumidor não mudam.
+- **Um modelo de e-mail por tipo**, num mapa `tipo → modelo` (`criarCatalogoModelos`). São três: `REGISTRO_CONCLUIDO`, `REGISTRO_FALHOU` e `RECUPERACAO_SENHA`. Tipo novo é um modelo novo no mapa e um nome novo em `TIPOS_NOTIFICACAO`; o caso de uso e o consumidor não mudam.
+- **Tela e vídeo usam o mesmo tipo.** O evento `REGISTRO_CONCLUIDO` leva o `modo`, e o modelo troca o assunto e a frase. Um evento sem `modo` usa a frase da tela.
 - **Mailpit no lugar do SES** (ADR-006). O envio fica atrás da porta `IEnviadorEmail`, com o adaptador `SmtpEnviadorEmail` (nodemailer). Os e-mails aparecem em `http://localhost:8025`.
-- **Idempotência por `eventoId`.** O worker grava cada evento enviado em `notificacoes.enviadas` e confirma sem reenviar um `eventoId` repetido. Quem pode publicar o mesmo fato duas vezes usa um `eventoId` determinístico: a relatorios-api deriva do `registroId`, e o captura-worker, do `solicitacaoId`.
-- **A falha do e-mail nunca desfaz um registro.** Se a publicação falha, a conclusão (ou a liberação do crédito na DLQ) continua valendo e o erro vai para o log. Se o envio falha no worker, a mensagem volta para a fila e, depois de 3 tentativas, vai para a `notificacoes-dlq`.
+- **Idempotência por `eventoId`.** O worker grava cada evento enviado em `notificacoes.enviadas` e confirma sem reenviar um `eventoId` repetido. Quem pode publicar o mesmo fato duas vezes usa um `eventoId` determinístico: a relatorios-api deriva do `registroId`, e o captura-worker, do `solicitacaoId`. Cada pedido de recuperação de senha é um fato novo, então a contas-api usa um `eventoId` aleatório.
+- **A falha do e-mail nunca desfaz a operação.** Se a publicação falha, a conclusão (ou a liberação do crédito na DLQ) continua valendo e o erro vai para o log. Na recuperação de senha, a resposta continua 202, porque um erro revelaria que a conta existe. Se o envio falha no worker, a mensagem volta para a fila e, depois de 3 tentativas, vai para a `notificacoes-dlq`.
 
 ## Alternativas consideradas
 
@@ -40,8 +41,9 @@ O e-mail é um efeito colateral do registro, não parte dele. A fila deixa o avi
 ## Consequências
 
 **Positivas**
-- REQ11b atendido sem mudar o tempo de resposta da conclusão.
-- O REQ02 e o e-mail de vídeo (REQ10) só precisam de um modelo novo e de um `publicar`.
+- REQ11b atendido sem que a conclusão dependa do SMTP. Ela só espera a publicação na fila, com tempo limite curto.
+- O REQ02 entrou sem mudar nenhuma linha do notificacoes-worker: o modelo já existia, e a contas-api só publica o evento.
+- O REQ10 mudou só o modelo `RegistroConcluidoModelo` e os dados do evento. O caso de uso, o consumidor e a fila ficaram iguais.
 - Reprocessar a mesma mensagem não gera um segundo e-mail.
 - Trocar o Mailpit pelo SES é escrever um adaptador de `IEnviadorEmail`.
 
@@ -54,7 +56,7 @@ O e-mail é um efeito colateral do registro, não parte dele. A fila deixa o avi
 
 ## Requisitos e restrições relacionados
 
-- REQ11b (confirmação da captura por e-mail), REQ02 (recuperação de senha, issue #14), REQ10 (e-mail do vídeo).
+- REQ11b (confirmação da captura por e-mail), REQ10 (e-mail da gravação em vídeo) e REQ02 (recuperação de senha).
 - Top 4: Disponibilidade (o e-mail não bloqueia o registro) e Confiabilidade (retentativa e DLQ).
 - Componente 08 Notificação por E-mail do documento do T2.
 
