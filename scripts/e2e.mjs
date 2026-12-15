@@ -266,7 +266,7 @@ await passo('f', 'e-mail da captura de tela no Mailpit', async () => {
   return email.Subject;
 });
 
-await passo('g', 'registro em modo VIDEO, com .webm e e-mail de vídeo', async () => {
+await passo('g', 'registro em modo VIDEO, com .webm baixável só pelo dono e e-mail de vídeo', async () => {
   exigir(ana, 'a');
   const { resumo, detalhe } = await registrar(ana, 'VIDEO', tituloVideo);
   assert.equal(resumo.modo, 'VIDEO', 'modo errado na lista');
@@ -274,10 +274,22 @@ await passo('g', 'registro em modo VIDEO, com .webm e e-mail de vídeo', async (
   const webm = detalhe.arquivos.find((a) => a.nome.endsWith('.webm'));
   assert.ok(webm, 'sem arquivo .webm no detalhe');
   assert.equal(webm.tipo, 'VIDEO');
+
+  // Rota que alimenta o player do detalhe.
+  const caminho = `/registros/${detalhe.id}/arquivos/${encodeURIComponent(webm.nome)}`;
+  const arquivo = await esperarStatus(await chamar('GET', caminho, { token: ana.token }), 200, 'vídeo com token');
+  assert.equal(arquivo.headers.get('content-type'), 'video/webm');
+  const bytes = Buffer.from(await arquivo.arrayBuffer());
+  assert.ok(bytes.length > 0, 'o vídeo veio vazio');
+  assert.equal(sha256(bytes), webm.sha256, 'o vídeo baixado não confere com o hash do detalhe');
+  await esperarStatus(await chamar('GET', caminho), 403, 'vídeo sem token');
+  const outra = await criarUsuario('Carla E2E');
+  await esperarStatus(await chamar('GET', caminho, { token: outra.token }), 404, 'vídeo com token de outro usuário');
+
   const email = await esperarEmail(ana.email, tituloVideo);
   assert.match(email.Subject, /^Sua gravação em vídeo foi concluída/);
   assert.ok(email.Text.includes('Sua gravação em vídeo foi concluída'), 'o corpo do e-mail não fala em vídeo');
-  return `${webm.nome} (${webm.tamanhoBytes} bytes); ${email.Subject}`;
+  return `${webm.nome} (${bytes.length} bytes, 403 sem token, 404 para outro usuário); ${email.Subject}`;
 });
 
 await passo('h', 'registro de outro usuário: detalhe, PDF e ZIP dão 404', async () => {
