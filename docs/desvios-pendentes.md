@@ -29,3 +29,4 @@ Ao encontrar algo que precise mudar na arquitetura, anote aqui (data, quem, o qu
 | Data | Quem | Ponto |
 |---|---|---|
 | 10/11/2026 | Cauã | A MinIO tirou as imagens públicas do Docker Hub e do quay.io em 2026. O armazenamento local passa a ser o RustFS (mesma API do S3, com Object Lock). Grupo 4 avisado na Issue #1; registrado na ADR-006. |
+| 15/12/2026 | João | REQ14: o relatório mostra o modo da captura, mas o contrato da conclusão (`POST /api/internal/registros/:id/conclusao`) não traz o modo e a relatorios-api não o guarda. Para não mexer no `concluir-registro` junto com o e-mail de conclusão (Cauã), o modo é deduzido dos arquivos: com arquivo `VIDEO`, é vídeo; sem, é tela (`deduzirModo`, em `relatorios-api/src/dominio/relatorio.ts`). Se aparecer um modo que não dê para deduzir, o certo é pôr `modo` no contrato da conclusão. |

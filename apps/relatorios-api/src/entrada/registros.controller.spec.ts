@@ -4,10 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { assinarJwt, FiltroErrosDominio, ITokensRevogados, JwtAuthGuard, TOKENS_REVOGADOS } from '@app/compartilhado';
 import { ConcluirRegistro } from '../aplicacao/concluir-registro';
 import { PacoteZipService } from '../aplicacao/pacote-zip.service';
+import { GerarRelatorioRegistro } from '../aplicacao/gerar-relatorio';
+import { pngMinimo, textoDoPdf } from '../aplicacao/testes/pdf';
 import { DetalharRegistro, ListarRegistros } from '../aplicacao/consultar-registros';
 import { CreditosClientFalso, RegistroRepositorioEmMemoria } from '../aplicacao/testes/dubles';
 import { ReservaJaLiberada } from '../dominio/erros';
-import { CREDITOS_CLIENT, REGISTRO_REPOSITORIO } from '../dominio/portas';
+import { CREDITOS_CLIENT, EVIDENCIA_ARQUIVOS_CLIENT, GERADOR_RELATORIO, REGISTRO_REPOSITORIO } from '../dominio/portas';
+import { PdfKitGeradorRelatorio } from '../infra/pdfkit-gerador-relatorio';
+import { Readable } from 'node:stream';
 import { ConclusaoController, RegistrosController } from './registros.controller';
 
 const SEGREDO = 'segredo-de-teste';
@@ -66,6 +70,10 @@ describe('Rotas da relatorios-api', () => {
         ListarRegistros,
         DetalharRegistro,
         { provide: PacoteZipService, useValue: { transmitir: jest.fn() } },
+        GerarRelatorioRegistro,
+        { provide: GERADOR_RELATORIO, useClass: PdfKitGeradorRelatorio },
+        // Miniatura: a evidencia-api falsa devolve um PNG pequeno.
+        { provide: EVIDENCIA_ARQUIVOS_CLIENT, useValue: { obterArquivo: async () => Readable.from([pngMinimo()]) } },
         JwtAuthGuard,
         { provide: REGISTRO_REPOSITORIO, useValue: new RegistroRepositorioEmMemoria() },
         { provide: CREDITOS_CLIENT, useValue: creditos },
@@ -136,6 +144,48 @@ describe('Rotas da relatorios-api', () => {
 
     const pacoteDeOutro = await get(`/registros/${registroId}/pacote.zip`, token(bia));
     expect(pacoteDeOutro.status).toBe(404);
+  });
+
+  describe('REQ14 — relatório em PDF', () => {
+    it('o dono baixa um PDF (começa com %PDF) com o hash do manifesto e a miniatura', async () => {
+      const { registroId } = await (await concluir(randomUUID(), conclusao(ana))).json();
+
+      const resposta = await get(`/registros/${registroId}/relatorio.pdf`, token(ana));
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers.get('content-type')).toBe('application/pdf');
+      expect(resposta.headers.get('content-disposition')).toBe(`attachment; filename="relatorio-${registroId}.pdf"`);
+      expect(resposta.headers.get('cache-control')).toBe('no-store');
+
+      const pdf = Buffer.from(await resposta.arrayBuffer());
+      expect(pdf.subarray(0, 4).toString('latin1')).toBe('%PDF');
+      expect(pdf.toString('latin1')).toContain('/Subtype /Image');
+      const texto = await textoDoPdf(pdf);
+      expect(texto).toContain(HASH);
+      expect(texto).toContain('https://exemplo.com/post');
+    });
+
+    it('registro de outro usuário (ou inexistente) dá 404', async () => {
+      const { registroId } = await (await concluir(randomUUID(), conclusao(ana))).json();
+
+      const deOutro = await get(`/registros/${registroId}/relatorio.pdf`, token(bia));
+      expect(deOutro.status).toBe(404);
+      expect((await deOutro.json()).erro.codigo).toBe('NAO_ENCONTRADO');
+
+      expect((await get(`/registros/${randomUUID()}/relatorio.pdf`, token(ana))).status).toBe(404);
+    });
+
+    it('sem token dá 403', async () => {
+      const { registroId } = await (await concluir(randomUUID(), conclusao(ana))).json();
+      expect((await get(`/registros/${registroId}/relatorio.pdf`)).status).toBe(403);
+    });
+
+    it('não traz dados pessoais do dono (privacidade)', async () => {
+      const { registroId } = await (await concluir(randomUUID(), conclusao(ana))).json();
+      const resposta = await get(`/registros/${registroId}/relatorio.pdf`, token(ana));
+      const texto = await textoDoPdf(Buffer.from(await resposta.arrayBuffer()));
+      expect(texto).not.toContain(ana);
+      expect(texto).not.toMatch(/CPF|telefone/i);
+    });
   });
 
   it.each([

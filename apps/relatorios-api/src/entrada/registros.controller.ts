@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { JwtAuthGuard, UsuarioAtual } from '@app/compartilhado';
 import { ConcluirRegistro } from '../aplicacao/concluir-registro';
@@ -6,13 +6,14 @@ import { DetalharRegistro, ListarRegistros } from '../aplicacao/consultar-regist
 import { DadosRegistro } from '../dominio/registro';
 import { ConclusaoDto } from './conclusao.dto';
 import { PacoteZipService } from '../aplicacao/pacote-zip.service';
+import { GerarRelatorioRegistro } from '../aplicacao/gerar-relatorio';
 
 /**
  * Camada de entrada: só traduz HTTP <-> casos de uso (SRP).
  * Nenhuma regra de negócio aqui; os erros de domínio viram HTTP no filtro comum.
  */
 
-/** Rotas públicas (passam pelo Nginx): REQ12 e REQ13. */
+/** Rotas públicas (passam pelo Nginx): REQ12, REQ13, REQ14 e REQ15. */
 @Controller('registros')
 @UseGuards(JwtAuthGuard)
 export class RegistrosController {
@@ -20,6 +21,7 @@ export class RegistrosController {
     private readonly listar: ListarRegistros,
     private readonly detalhar: DetalharRegistro,
     private readonly pacoteZip: PacoteZipService,
+    private readonly gerarRelatorio: GerarRelatorioRegistro,
   ) {}
 
   @Get()
@@ -31,6 +33,18 @@ export class RegistrosController {
   @Get(':id')
   async detalhe(@Param('id') id: string, @UsuarioAtual('id') userId: string) {
     return detalhe(await this.detalhar.executar(id, userId));
+  }
+
+  /** REQ14 — mesma checagem de dono do detalhe: registro de outro usuário dá 404. */
+  @Get(':id/relatorio.pdf')
+  @Header('Cache-Control', 'no-store')
+  async baixarRelatorio(@Param('id') id: string, @UsuarioAtual('id') userId: string) {
+    const relatorio = await this.gerarRelatorio.executar(id, userId);
+    return new StreamableFile(relatorio.conteudo, {
+      type: relatorio.tipoConteudo,
+      disposition: `attachment; filename="${relatorio.nomeArquivo}"`,
+      length: relatorio.conteudo.length,
+    });
   }
 
   @Get(':id/pacote.zip')
