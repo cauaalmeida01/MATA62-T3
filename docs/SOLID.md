@@ -1,153 +1,188 @@
-# Princípios SOLID no Veridit (Trabalho III — MATA62)
+# SOLID no Veridit
 
-Este documento descreve onde e por que os princípios **SOLID** foram aplicados na implementação dos serviços do **Veridit**, relacionando as decisões de código com a arquitetura baseada em serviços e o padrão de **Portas e Adaptadores (Arquitetura Hexagonal)**.
+Onde cada princípio foi usado e por quê. Cada um tem **um exemplo principal**, o melhor para mostrar em sala, e uma lista com os outros.
 
----
-
-## Serviço de Registro e Captura — Papel B (`registro-api` e `captura-worker`)
-
-Nos serviços `registro-api` (`apps/registro-api`) e `captura-worker` (`apps/captura-worker`), a arquitetura foi dividida estritamente nas camadas de **Domínio** (`dominio/`), **Aplicação** (`aplicacao/`), **Infraestrutura** (`infra/`) e **Apresentação** (`apresentacao/`). Abaixo estão os exemplos concretos de aplicação de cada princípio SOLID.
-
-### 1. Single Responsibility Principle (SRP — Princípio da Responsabilidade Única)
-
-Cada classe da `registro-api` e do `captura-worker` possui uma única razão para mudar, evitando classes "Deus" que misturam validação de segurança, regras de negócio, chamadas HTTP, acesso ao banco PostgreSQL e manipulação de filas SQS no mesmo lugar:
-
-- **Validação de Segurança Anti-SSRF (`DnsValidadorUrlSegura` e `DnsValidadorUrlSeguraWorker`):** Responsáveis exclusivamente por validar o formato e o protocolo da URL (`http:`/`https:`), bloquear hosts internos da rede Docker e resolver o DNS (`dns.lookup`) para impedir acessos a faixas de IP privadas, loopback ou link-local (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `::1`, `fc00::/7`, `fe80::/10`). Se a política de rede mudar, apenas o validador é alterado.
-- **Entidade e Regras de Estado (`SolicitacaoRegistro`):** Concentra apenas as invariantes de negócio da solicitação e as regras de transição de estado (`PENDENTE` → `PROCESSANDO` → `CONCLUIDA` ou `FALHOU`), sem conhecer HTTP ou SQL.
-- **Orquestração de Casos de Uso (`CriarSolicitacaoUseCase`, `ConsultarSolicitacaoUseCase`, `ProcessarCapturaUseCase`, `ProcessarDlqUseCase` e `ReconciliarSolicitacoesTravadasUseCase`):** Cada caso de uso coordena um único fluxo funcional do negócio. Por exemplo, o `ProcessarCapturaUseCase` apenas coordena a sequência da captura, selagem e conclusão, delegando o consumo de mensagens da fila ao `SqsCapturaConsumer`, o tratamento de falhas definitivas ao `ProcessarDlqUseCase` (acionado pelo `SqsDlqConsumer`) e a limpeza periódica de solicitações expiradas ao `ReconciliarSolicitacoesTravadasUseCase` (acionado pelo `ReconciliacaoScheduler`).
-- **Acesso a Dados e Filas (`PostgresSolicitacaoRepository`, `PostgresSolicitacaoWorkerRepository`, `SqsFilaCapturaPublisher`):** Isolam toda a comunicação SQL com o schema `registro.solicitacoes` e os comandos do AWS SDK para o ElasticMQ.
-
----
-
-### 2. Open-Closed Principle (OCP — Princípio Aberto-Fechado) e Liskov Substitution Principle (LSP — Princípio da Substituição de Liskov)
-
-O principal ponto de variação técnica do `captura-worker` é o mecanismo utilizado para capturar o conteúdo da página web e gerar os artefatos probatórios (`screenshot.png` e `rede.har`). Para atender ao **OCP** e ao **LSP**, definimos na camada de domínio a porta **`IMotorCaptura`** (`apps/captura-worker/src/dominio/portas/motor-captura.port.ts`), cujo contrato exige apenas o método `capturar(opcoes: OpcoesCaptura): Promise<ResultadoCaptura>`.
-
-Na camada de infraestrutura, fornecemos duas implementações concretas e intercambiáveis dessa interface:
-1. **`PlaywrightMotorCaptura` (`apps/captura-worker/src/infra/playwright-motor-captura.ts`):** Utiliza um navegador Chromium headless real, criando um `BrowserContext` limpo e isolado por sessão, interceptando sub-requisições contra SSRF, gravando o tráfego de rede em arquivo `.har` e capturando a imagem `.png` da página renderizada.
-2. **`HttpSimplesMotorCaptura` (`apps/captura-worker/src/infra/http-simples-motor-captura.ts`):** Implementação leve baseada em `fetch` nativo que realiza a requisição HTTP real e constrói o pacote de artefatos (`pagina.html` com `mimeType: 'text/html'` + `rede.har` estruturado) para cenários de captura HTML ou ambientes sem navegador completo.
-
-O caso de uso `ProcessarCapturaUseCase` está **fechado para modificação** (não conhece Playwright nem `fetch` e não precisa ser editado quando a tecnologia de captura muda) e **aberto para extensão** (novos motores, como captura de vídeo ou PDF, podem ser adicionados criando uma nova classe que implemente `IMotorCaptura`). Além disso, em conformidade com o **LSP**, qualquer implementação de `IMotorCaptura` pode substituir a outra (selecionada dinamicamente no `WorkerModule` via variável de ambiente `MOTOR_CAPTURA=playwright|http` ou por um mock nos testes unitários) mantendo todas as pós-condições do contrato (`ResultadoCaptura` com timestamps, metadados e buffers dos arquivos) sem quebrar o funcionamento do sistema.
-
----
-
-### 3. Interface Segregation Principle (ISP — Princípio da Segregação de Interface)
-
-Em vez de criar uma única interface genérica de comunicação entre microsserviços (como um `IServicosInternosHttpClient` monolítico) ou expor clientes HTTP brutos para a camada de aplicação, segregamos as portas do domínio em interfaces pequenas, coesas e específicas para o papel de cada consumidor:
-
-- Na `registro-api`, a porta **`ICreditosClient`** (`apps/registro-api/src/dominio/portas/creditos-client.port.ts`) declara apenas `reservarCredito()` e `liberarReserva()`. Já no `captura-worker`, a porta **`ICreditosClient`** (`apps/captura-worker/src/dominio/portas/creditos-client.port.ts`) é ainda mais enxuta e expõe **exclusivamente** `liberarReserva(reservaId, motivo?)`, pois o worker nunca realiza novas reservas de crédito (apenas libera reservas na DLQ ou no Job de Reconciliação).
-- Da mesma forma, **`IEvidenciaClient`** expõe unicamente `selarEvidencia()`, **`IRelatoriosClient`** expõe apenas `concluirRegistro()`, e **`IFilaCapturaPublisher`** expõe apenas `publicarSolicitacao()`. Assim, nenhum caso de uso depende de métodos que não utiliza.
-
----
-
-### 4. Dependency Inversion Principle (DIP — Princípio da Inversão de Dependência)
-
-Em ambos os serviços (`registro-api` e `captura-worker`), os módulos de alto nível (casos de uso na pasta `aplicacao/`) **nunca importam** módulos de baixo nível (adaptadores na pasta `infra/` ou bibliotecas externas como `pg`, `@aws-sdk/client-sqs` e `playwright`). Tanto os casos de uso quanto os adaptadores de infraestrutura dependem exclusivamente de **abstrações** (interfaces e tokens `Symbol` definidos em `dominio/portas/`):
-
-- O **`CriarSolicitacaoUseCase`** recebe no construtor as abstrações injetadas pelos tokens `VALIDADOR_URL_SEGURA` (`IValidadorUrlSegura`), `CREDITOS_CLIENT` (`ICreditosClient`), `SOLICITACAO_REPOSITORY` (`ISolicitacaoRepository`) e `FILA_CAPTURA_PUBLISHER` (`IFilaCapturaPublisher`).
-- O **`ProcessarCapturaUseCase`** recebe no construtor as abstrações `SOLICITACAO_WORKER_REPOSITORY` (`ISolicitacaoWorkerRepository`), `VALIDADOR_URL_SEGURA_WORKER` (`IValidadorUrlSegura`), `MOTOR_CAPTURA` (`IMotorCaptura`), `EVIDENCIA_CLIENT` (`IEvidenciaClient`) e `RELATORIOS_CLIENT` (`IRelatoriosClient`).
-
-A ligação entre cada porta do domínio e seu adaptador concreto de infraestrutura é feita exclusivamente na borda da aplicação — nos módulos de composição do NestJS (`AppModule` em `apps/registro-api/src/app.module.ts` e `WorkerModule` em `apps/captura-worker/src/worker.module.ts`) por meio de `provide` / `useClass` e `useFactory`. Graças a essa inversão de dependência, toda a lógica de negócio da `registro-api` e do `captura-worker` pôde ser testada unitariamente em memória (`registro-api.spec.ts` e `captura-worker.spec.ts`) sem necessidade de subir banco PostgreSQL, ElasticMQ ou Chromium.
-
----
-
-## Serviços de Contas e de Créditos — Papel A (`contas-api` e `creditos-api`)
-
-Os dois serviços seguem as mesmas camadas do Papel B (`dominio/`, `aplicacao/`, `apresentacao/`, `infra/`). Os exemplos abaixo são os que usamos para explicar cada princípio.
-
-### 1. SRP (Responsabilidade Única)
-
-- **Regras de saldo em `Carteira`** (`apps/creditos-api/src/dominio/carteira.entity.ts`) e **regras de status em `Reserva`** (`reserva.entity.ts`). A carteira só sabe mexer em `disponivel` e `reservado`; a reserva só sabe ir de `RESERVADA` para `EFETIVADA` ou `LIBERADA`, uma única vez. Nenhuma das duas conhece HTTP ou SQL.
-- **Proteção de dados separada por motivo de mudança** na `contas-api`: `ScryptHasherSenha` cuida só da senha, `AesProtetorCpf` só do CPF e `JwtEmissorToken` só do token. Trocar o algoritmo de hash da senha, por exemplo, não toca no cadastro nem no login.
-- **Controllers só traduzem HTTP** (`ContasController`, `CreditosController`, `CreditosInternosController`): recebem o DTO, chamam o caso de uso e devolvem a resposta. Os erros de domínio viram HTTP no `FiltroErrosDominio`.
-
-### 2. OCP (Aberto-Fechado)
-
-- **`EncerrarReservaUseCase`** (`apps/creditos-api/src/aplicacao/encerrar-reserva.use-case.ts`) guarda o roteiro comum de encerrar uma reserva: abrir a transação, travar a reserva, travar a carteira, gravar. `EfetivarReservaUseCase` e `LiberarReservaUseCase` só dizem o que fazer na reserva e na carteira. Uma nova forma de encerrar (um estorno, por exemplo) seria uma nova subclasse, sem editar o roteiro.
-- **`JwtAuthGuard`** (`libs/compartilhado/src/autorizacao`) é fechado para modificação: depende da porta `ITokensRevogados`. Se a lista de revogados sair do PostgreSQL para o Redis, cria-se outro adaptador, e o guard continua igual.
-
-### 3. LSP (Substituição de Liskov)
-
-- Os testes trocam os adaptadores de banco por versões em memória (`UnidadeDeTrabalhoEmMemoria`, `UsuariosEmMemoria`, `RevogadosEmMemoria`) e os casos de uso funcionam igual. A versão em memória da unidade de trabalho respeita o mesmo contrato da real, inclusive o "tudo ou nada": se o trabalho lança erro, nada é gravado.
-
-### 4. ISP (Segregação de Interface)
-
-- A `contas-api` só precisa criar carteiras, então sua porta **`ICreditosClient`** (`apps/contas-api/src/dominio/portas/creditos-client.port.ts`) tem só `criarCarteira()`. A `registro-api` tem a sua com `reservarCredito()` e `liberarReserva()`, e o `captura-worker` só com `liberarReserva()`. Cada consumidor enxerga só o que usa da `creditos-api`.
-- **`IHasherSenha`**, **`IProtetorCpf`** e **`IEmissorToken`** são portas pequenas, em vez de uma única "interface de segurança".
-
-### 5. DIP (Inversão de Dependência)
-
-- **`ReservarCreditoUseCase`** depende de **`IUnidadeDeTrabalhoCreditos`**, uma interface do domínio, e não do PostgreSQL. O adaptador `PostgresUnidadeDeTrabalhoCreditos` (em `infra/`) é quem abre `BEGIN ... COMMIT` e faz o `SELECT ... FOR UPDATE`. A ligação entre os dois só acontece no `AppModule`.
-- **`CadastrarUsuarioUseCase`** recebe as portas `IUsuarioRepository`, `IHasherSenha`, `IProtetorCpf` e `ICreditosClient`. Ele não sabe que a creditos-api é chamada por HTTP; por isso o teste roda com um cliente falso e consegue simular a creditos-api fora do ar.
-- Graças a isso, as regras de negócio dos dois serviços são testadas sem banco (`contas-api.spec.ts`, `creditos-api.spec.ts`). Só o teste de concorrência (`creditos-concorrencia.spec.ts`) usa PostgreSQL de verdade, porque é o banco que garante a trava.
-
----
-
-## Serviço Evidência — Papel C (`evidencia-api`)
-
-- **SRP:** o `EvidenciasController` trata apenas da interface HTTP, `SelarEvidenciaUseCase` coordena a selagem, `S3ArmazenamentoAdapter` somente armazena, `Rfc3161Carimbador` obtém o carimbo e `PostgresEvidenciaRepository` isola a persistência.
-- **OCP:** adicionar uma TSA alternativa (por exemplo uma ACT ICP-Brasil, ver ADR-008), outro cliente S3 ou outra implementação de banco exige só um novo adaptador compatível com as portas de domínio, sem modificar o caso de uso.
-- **LSP:** nos testes do caso de uso, os adaptadores reais são substituídos por dublês tipados (`IEvidenciaRepository`, `IArmazenamentoEvidencia`, `ICarimbadorTempo`) que respeitam os mesmos contratos.
-- **ISP:** cada porta oferece só o que o caso de uso precisa: `carimbar`, `gravar`, `buscarPorSolicitacao` e `salvar`, sem uma interface de infraestrutura única e grande.
-- **DIP:** o caso de uso depende de interfaces e tokens `Symbol` do domínio; o `AppModule` do NestJS liga as portas aos adaptadores com `provide`/`useClass`.
-
----
-
-## Serviço de Registros e Relatórios + Web — Papel D (`relatorios-api` e `web`)
-
-Camadas da relatorios-api, de dentro para fora:
+Os serviços seguem a mesma divisão, chamada de Portas e Adaptadores:
 
 ```
-dominio/     Registro (entidade), portas (interfaces), erros de domínio   ← não conhece Nest, Prisma nem HTTP
-aplicacao/   ConcluirRegistro, ListarRegistros, DetalharRegistro,
-             GerarRelatorioRegistro                                       ← só depende do domínio
-infra/       RegistroRepositorioPrisma, CreditosClientHttp, PrismaService,
-             RelatoriosDatabaseService (tokens revogados),
-             EvidenciaArquivosClientHttp, PdfKitGeradorRelatorio          ← implementa as portas
-entrada/     controllers e DTOs (autenticação: JwtAuthGuard compartilhado) ← traduz HTTP <-> casos de uso
-app.module   raiz de composição: liga cada porta à sua implementação
+dominio/                     entidades, erros e portas (interfaces)    não conhece Nest, banco nem HTTP
+aplicacao/                   casos de uso                              depende das portas
+infra/                       adaptadores: PostgreSQL, SQS, HTTP, PDF   implementa as portas
+apresentacao/ ou entrada/    controllers e DTOs                        traduz HTTP para casos de uso
+app.module.ts ou             raiz de composição                        liga cada porta ao seu adaptador
+worker.module.ts
 ```
 
-### D — Inversão de dependência
+| Princípio | Exemplo principal | Onde abrir |
+|---|---|---|
+| S — Responsabilidade única | Recuperação de senha | `apps/contas-api/src/aplicacao/` |
+| O — Aberto/fechado | Mapa tipo → modelo de e-mail | `apps/notificacoes-worker/src/aplicacao/modelos-email/index.ts` |
+| L — Substituição de Liskov | Motores de captura | `apps/captura-worker/src/infra/` |
+| I — Segregação de interfaces | Um `ICreditosClient` por consumidor | `apps/*/src/dominio/portas/creditos-client.port.ts` |
+| D — Inversão de dependência | Relatório em PDF | `apps/relatorios-api/src/aplicacao/gerar-relatorio.ts` |
 
-**Onde:** `aplicacao/concluir-registro.ts` depende das interfaces `RegistroRepositorio` e `CreditosClient` (`dominio/portas.ts`). As implementações concretas (`infra/registro-repositorio.prisma.ts` e `infra/creditos-client.http.ts`) só aparecem em `app.module.ts`.
+---
 
-**Por quê:** a regra "efetivar o crédito e depois gravar o registro" é de negócio e não deve mudar se trocarmos o Prisma por outro ORM, ou o HTTP por uma fila. É também o ponto que corrige o zip, onde um domínio chamava a classe concreta de outro. Aqui a relatorios-api fala com Créditos só pela interface `CreditosClient`. Nos testes, `CreditosClientFalso` e `RegistroRepositorioEmMemoria` entram no lugar das implementações reais, sem banco nem rede.
+## S — Responsabilidade única
 
-**No front:** as telas dependem da interface `VeriditApi` (`web/src/api/tipos.ts`). `sessao.tsx` escolhe entre `criarApiHttp` e `criarApiFalsa` (modo mock) num lugar só.
+**Cada classe tem um só motivo para mudar.**
 
-### S — Responsabilidade única
+### Exemplo principal: recuperação de senha (REQ02, contas-api)
 
-**Onde:** cada camada tem um motivo para mudar.
-- `Registro` muda se as regras do registro mudarem (ex.: aceitar outra fonte de carimbo).
-- `ConcluirRegistro` muda se o fluxo de conclusão mudar.
-- `RegistroRepositorioPrisma` muda se o banco mudar.
-- `RegistrosController` muda se o contrato HTTP mudar. Ele não tem regra de negócio; os erros de domínio viram HTTP no filtro comum.
+| Classe | Arquivo | Muda quando |
+|---|---|---|
+| `SolicitarRecuperacaoSenhaUseCase` | `aplicacao/solicitar-recuperacao-senha.use-case.ts` | muda o pedido do link |
+| `RedefinirSenhaUseCase` | `aplicacao/redefinir-senha.use-case.ts` | muda a troca da senha |
+| `TokenRecuperacao` | `dominio/token-recuperacao.ts` | muda o formato, o hash ou a validade do token |
+| `PostgresTokensRecuperacaoRepository` | `infra/postgres-tokens-recuperacao.repository.ts` | muda onde o token é guardado |
 
-**Por quê:** no zip, a regra de negócio lançava `HttpException` e usava o Prisma direto. Agora a entidade lança `RegraDeNegocioViolada` e não sabe que existe HTTP.
+**Por quê:** pedir o link e trocar a senha acontecem em momentos diferentes e têm riscos diferentes. O pedido não pode revelar se a conta existe. A troca não pode aceitar o mesmo link duas vezes. Em classes separadas, cada regra é lida e testada sozinha.
 
-### I — Segregação de interfaces
+### Outros exemplos
 
-**Onde:** `CreditosClient` tem só `efetivar`, embora a creditos-api também ofereça reservar e liberar. A relatorios-api não usa as outras operações, então não depende delas. O mesmo vale para `RegistroRepositorio`: só as quatro operações que os casos de uso chamam.
+- **Notificações:** `EnviarNotificacaoUseCase` coordena, cada `ModeloEmail` escreve o texto, `SmtpEnviadorEmail` envia e `PostgresNotificacoesEnviadas` guarda o que já foi enviado.
+- **Aviso de conclusão:** `AvisarConclusaoRegistro` (relatorios-api) e `AvisarFalhaRegistro` (captura-worker) montam e publicam o evento. `ConcluirRegistro` e `ProcessarDlqUseCase` não conhecem o formato dele.
+- **Vídeo:** `PlaywrightVideoMotorCaptura` cuida só da gravação e da rolagem, separado do motor de screenshot.
+- **ZIP:** `ObterArquivoEvidenciaUseCase` (evidencia-api) acha o arquivo no armazenamento. `PacoteZipService` (relatorios-api) só monta o pacote.
+- **Arquivos do registro:** `ObterArquivoRegistro` (relatorios-api) entrega um arquivo ao dono, e só se o nome estiver no registro.
+- **Regra de acesso num lugar só:** a função `buscarRegistroDoUsuario` (`consultar-registros.ts`) decide que registro de outro usuário responde 404. O detalhe, o PDF, o ZIP e os arquivos passam por ela.
+- **Créditos:** `Carteira` só conhece saldo e `Reserva` só conhece status. Nenhuma sabe de HTTP ou SQL.
+- **Proteção de dados:** `ScryptHasherSenha` cuida da senha, `AesProtetorCpf` do CPF e `JwtEmissorToken` do token.
+- **Captura:** `ProcessarCapturaUseCase`, `ProcessarDlqUseCase` e `ReconciliarSolicitacoesTravadasUseCase` são três fluxos em três classes. `DnsValidadorUrlSegura` só valida URL contra SSRF.
+- **Evidência:** `SelarEvidenciaUseCase` coordena, `Rfc3161Carimbador` carimba e `S3ArmazenamentoAdapter` guarda.
+- **Front:** a camada de API devolve o arquivo, e quem salva no computador é o componente `BotaoDownload`.
 
-**Por quê:** se a rota de liberar mudar, a relatorios-api não é afetada.
+---
 
-### L — Substituição de Liskov
+## O — Aberto/fechado
 
-**Onde:** `RegistroRepositorioEmMemoria` e `RegistroRepositorioPrisma` cumprem o mesmo contrato, inclusive a regra de que `salvar` devolve o registro existente quando duas conclusões da mesma solicitação chegam juntas. Os casos de uso funcionam com qualquer uma das duas.
+**Dá para acrescentar um caso novo sem editar o que já funciona.**
 
-**Por quê:** é o que permite testar os casos de uso com o dublê e confiar que valem para o Prisma.
+### Exemplo principal: mapa tipo → modelo de e-mail (notificacoes-worker)
 
-### O — Aberto/fechado
+```ts
+// aplicacao/modelos-email/index.ts
+new Map<TipoNotificacao, ModeloEmail>([
+  ['REGISTRO_CONCLUIDO', new RegistroConcluidoModelo(config.webUrl)],
+  ['REGISTRO_FALHOU', new RegistroFalhouModelo()],
+  ['RECUPERACAO_SENHA', new RecuperacaoSenhaModelo()],
+]);
+```
 
-**Onde:** para trocar uma tecnologia, cria-se uma nova implementação da porta e muda-se uma linha em `app.module.ts`, sem editar os casos de uso. Exemplo: a autenticação passou a usar o `JwtAuthGuard` compartilhado (`@app/compartilhado`), que depende da porta `ITokensRevogados`; a relatorios-api só liga essa porta ao `PostgresTokensRevogados` no `app.module.ts`, sem mudar casos de uso.
+O `EnviarNotificacaoUseCase` pega o modelo com `this.modelos.get(evento.tipo)`. Não há `if` por tipo de e-mail.
 
+**Por quê:** idempotência, destinatário e envio são iguais para todo e-mail. Só o texto muda. Um e-mail novo é uma classe nova, uma linha neste mapa e um nome em `TIPOS_NOTIFICACAO`. O caso de uso e o consumidor da fila não são editados.
 
-### REQ14 — Relatório em PDF
+**O que aconteceu na prática:** a recuperação de senha (REQ02) entrou na contas-api sem mudar nenhuma linha do notificacoes-worker. O e-mail de vídeo (REQ10) não virou um tipo novo: mudou só a frase dentro do `RegistroConcluidoModelo`.
 
-- **D (inversão de dependência):** `GerarRelatorioRegistro` depende das portas `IGeradorRelatorio` e `IEvidenciaArquivosClient` (`dominio/portas.ts`); a segunda é a mesma que o pacote ZIP (REQ15) usa. Só `infra/pdfkit-gerador-relatorio.ts` importa o PDFKit, e só `infra/evidencia-arquivos-client.http.ts` sabe que a miniatura vem da rota interna da evidencia-api. **Por quê:** trocar a biblioteca de PDF não mexe no caso de uso, e os testes do caso de uso rodam com um gerador falso, sem PDF nem rede.
-- **O (aberto/fechado):** outro formato (HTML, PDF/A assinado) é uma nova classe que implementa `IGeradorRelatorio` e uma linha no `app.module.ts`. O gerador também diz o próprio `tipoConteudo` e a `extensao`, então nem o controller muda.
-- **I (segregação de interfaces) + privacidade:** o gerador recebe `DadosRelatorio`, e não o `Registro` inteiro. É só o que vai impresso: não tem `userId`, `reservaId` nem as chaves do armazenamento. CPF e telefone moram na contas-api e nem chegam à relatorios-api. **Por quê:** o Grupo 4 liga o REQ14 à Privacidade, e o tipo garante que nenhum dado pessoal vá parar no PDF por engano. Um teste confere isso.
-- **S (responsabilidade única):** a checagem de dono do REQ13 virou a função `buscarRegistroDoUsuario`, usada pelo detalhe e pelo relatório. A regra "outro usuário recebe 404" existe num lugar só.
-- **L (substituição de Liskov):** o caso de uso funciona com qualquer implementação de `IEvidenciaArquivosClient`: a HTTP em produção e o dublê em memória nos testes. Se a leitura falhar, o relatório sai sem miniatura em vez de dar erro, porque a miniatura não é prova (os hashes é que são).
-- **No front:** `VeriditApi.baixarRelatorio` e `baixarPacote` devolvem o arquivo (`Blob` + nome), e quem salva é o componente `BotaoDownload`, usado pelos dois botões do detalhe. A camada de API não mexe no DOM (SRP), e um download novo é só mais um `BotaoDownload` (OCP).
+### Outros exemplos
+
+- **Vídeo (REQ09):** o `ProcessarCapturaUseCase` escolhe o motor num mapa `modo → IMotorCaptura`, montado no `worker.module.ts`.
+  - Para chegar aí, o caso de uso **mudou uma vez**: recebia um motor só e passou a receber o mapa.
+  - A partir daí, um modo novo não muda a escolha do motor. É um motor novo, uma entrada no mapa e o nome do modo nas listas `MODOS_CAPTURA` da registro-api, do captura-worker e da relatorios-api.
+- **Encerrar reserva (creditos-api):** `EncerrarReservaUseCase` guarda o roteiro comum (transação, travas e gravação). `EfetivarReservaUseCase` e `LiberarReservaUseCase` só dizem o que fazer.
+- **Relatório (REQ14):** outra biblioteca de PDF é uma nova classe que implementa `IGeradorRelatorio` e uma linha no `app.module.ts`. O gerador informa o próprio `tipoConteudo` e a `extensao`. Para servir um segundo formato junto com o PDF, seria preciso uma rota nova, porque o caminho atual é `relatorio.pdf`.
+- **Logout:** `JwtAuthGuard` (`libs/compartilhado`) depende da porta `ITokensRevogados`. Trocar o PostgreSQL por Redis é um adaptador novo.
+- **Carimbo:** uma autoridade ICP-Brasil entra como outro adaptador de `ICarimbadorTempo`.
+
+---
+
+## L — Substituição de Liskov
+
+**Qualquer implementação de uma porta pode entrar no lugar da outra sem quebrar quem usa.**
+
+### Exemplo principal: motores de captura (captura-worker)
+
+Três classes implementam `IMotorCaptura` (`dominio/portas/motor-captura.port.ts`) e devolvem o mesmo `ResultadoCaptura`:
+
+| Motor | O que entrega |
+|---|---|
+| `PlaywrightMotorCaptura` | `screenshot.png` e `rede.har` |
+| `PlaywrightVideoMotorCaptura` | `captura.webm` e `rede.har` |
+| `HttpSimplesMotorCaptura` | `pagina.html` e `rede.har`, sem navegador (`MOTOR_CAPTURA=http`) |
+
+O `ProcessarCapturaUseCase` trata os três do mesmo jeito: chama `capturar`, manda os arquivos para a selagem e conclui.
+
+**Por quê:** a selagem, o crédito e a conclusão não dependem de como a página foi capturada.
+
+**Um limite que apareceu:** assinar a mesma interface não basta. O motor de vídeo mandava o HAR como `application/har+json` e os outros como `application/json`. O TypeScript aceitou, mas a evidencia-api recusou, e nenhum vídeo concluía. O teste ponta a ponta mostrou o erro, e a evidencia-api passou a aceitar os dois tipos.
+
+### Outros exemplos
+
+- **Modelos de e-mail:** os três modelos se substituem pela interface `ModeloEmail`.
+- **Leitura de arquivos:** `IEvidenciaArquivosClient` tem a implementação HTTP em produção e dublês nos testes do PDF e do ZIP.
+- **Repositório de registros:** `RegistroRepositorioPrisma` e `RegistroRepositorioEmMemoria` cumprem a mesma regra: se duas conclusões chegam juntas, `salvar` devolve o registro que já existe.
+- **Créditos em memória:** `UnidadeDeTrabalhoEmMemoria` respeita o "tudo ou nada" da versão com PostgreSQL.
+
+---
+
+## I — Segregação de interfaces
+
+**Ninguém depende de um método que não usa.**
+
+### Exemplo principal: um cliente de créditos por consumidor
+
+A creditos-api sabe criar carteira, reservar, efetivar e liberar. Cada serviço declara só a parte que usa:
+
+| Serviço | Porta | Métodos |
+|---|---|---|
+| contas-api | `ICreditosClient` | `criarCarteira` |
+| registro-api | `ICreditosClient` | `reservarCredito`, `liberarReserva` |
+| captura-worker | `ICreditosClient` | `liberarReserva` |
+| relatorios-api | `CreditosClient` | `efetivar` |
+
+**Por quê:** se a rota de reservar mudar, só a registro-api muda. E o worker não tem como reservar crédito por engano, porque a porta dele não oferece isso.
+
+### Outros exemplos
+
+- **Notificações:** as portas são pequenas. `IEnviadorEmail` tem `enviar`, `IContatoUsuarioClient` tem `buscarContato` e `IPublicadorNotificacao` tem `publicar`.
+- **Relatório e privacidade (REQ14):** o gerador de PDF recebe `DadosRelatorio`, e não o `Registro` inteiro. O tipo não tem `userId`, `reservaId` nem as chaves do armazenamento, então esses dados não chegam ao PDF por engano. Há um teste para isso em `gerar-relatorio.spec.ts`.
+- **ZIP, PDF e arquivos do registro:** `IEvidenciaArquivosClient` tem só `obterArquivo`.
+- **Recuperação de senha:** `ITokensRecuperacaoRepository` é separado do `IUsuarioRepository`.
+- **Contas:** `IHasherSenha`, `IProtetorCpf` e `IEmissorToken`, em vez de uma "interface de segurança" única.
+- **Evidência:** `IEvidenciaRepository`, `IArmazenamentoEvidencia` e `ICarimbadorTempo`, uma para cada papel.
+
+---
+
+## D — Inversão de dependência
+
+**A regra de negócio depende de interfaces. A tecnologia é que se adapta a elas.**
+
+### Exemplo principal: relatório em PDF (REQ14, relatorios-api)
+
+```ts
+// aplicacao/gerar-relatorio.ts
+constructor(
+  @Inject(REGISTRO_REPOSITORIO) private readonly registros: RegistroRepositorio,
+  @Inject(GERADOR_RELATORIO) private readonly gerador: IGeradorRelatorio,
+  @Inject(EVIDENCIA_ARQUIVOS_CLIENT) private readonly arquivos: IEvidenciaArquivosClient,
+) {}
+```
+
+```ts
+// app.module.ts: o único lugar que conhece a biblioteca
+{ provide: GERADOR_RELATORIO, useClass: PdfKitGeradorRelatorio },
+```
+
+O `GerarRelatorioRegistro` não sabe que o PDF é feito com PDFKit, nem que a miniatura vem por HTTP da evidencia-api.
+
+**Por quê:** a regra (só o dono baixa, e o relatório sai mesmo sem miniatura) não deve mudar se a biblioteca mudar. Em `gerar-relatorio.spec.ts`, o `GeradorFalso` entra no lugar do PDFKit, e a regra é testada sem PDF nem rede.
+
+### Outros exemplos
+
+- **Notificações:** quem publica conhece só `IPublicadorNotificacao`. O `SqsPublicadorNotificacao` é ligado no módulo de cada serviço. Trocar o Mailpit por outro SMTP é configuração, e por uma API de e-mail é um novo `IEnviadorEmail`.
+- **Recuperação de senha:** os dois casos de uso dependem de portas. Os testes rodam sem banco nem fila.
+- **ZIP e player:** `PacoteZipService` e `ObterArquivoRegistro` usam a porta `IEvidenciaArquivosClient`. Assim, a relatorios-api não lê o esquema nem o armazenamento da evidencia-api (ADR-010).
+- **Captura:** `ProcessarCapturaUseCase` não importa Playwright, SQS nem `pg`.
+- **Créditos:** `ReservarCreditoUseCase` depende de `IUnidadeDeTrabalhoCreditos`. Quem abre a transação e trava a linha é o `PostgresUnidadeDeTrabalhoCreditos`.
+- **Conclusão:** `ConcluirRegistro` depende de `RegistroRepositorio` e `CreditosClient`, e não do Prisma nem do HTTP.
+- **Front:** as telas dependem da interface `VeriditApi`. `sessao.tsx` escolhe entre a API real e a falsa.
+
+---
+
+## Onde ainda dá para melhorar
+
+- **`PacoteZipService`** fica em `aplicacao/`, mas recebe a `Response` do Express e usa o `archiver` direto. É a exceção à regra das camadas. O certo seria uma porta de empacotamento, como a `IGeradorRelatorio`.
+- **`ObterArquivoEvidenciaUseCase`** escolhe o arquivo com `if` por nome e guarda a lista de tipos de conteúdo. Um tipo de arquivo novo pede edição ali.
+- **`MODOS_CAPTURA`** está repetido em três serviços. A repetição evita acoplar os serviços, mas um modo novo precisa entrar nos três.
+- **A registro-api tem uma cópia própria do `JwtAuthGuard`**, em vez de usar a da biblioteca `compartilhado`. Essa cópia consulta o PostgreSQL direto, sem a porta `ITokensRevogados`.
