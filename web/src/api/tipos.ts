@@ -47,7 +47,6 @@ export interface ArquivoRegistro {
   sha256: string;
   tamanhoBytes: number;
   mimeType?: string;
-  url?: string;
 }
 
 export interface RegistroDetalhe extends RegistroResumo {
@@ -89,7 +88,8 @@ export interface VeriditApi {
   baixarRelatorio(token: string, id: string): Promise<ArquivoBaixado>;
   /** REQ15 — pacote ZIP do registro. Quem salva o arquivo é a tela (BotaoDownload). */
   baixarPacote(token: string, id: string): Promise<ArquivoBaixado>;
-  urlArquivoRegistro(registroId: string, arquivo: ArquivoRegistro): string;
+  /** REQ13 — conteúdo de um arquivo do registro, para mostrar na tela (vídeo, screenshot). */
+  baixarArquivoRegistro(token: string, registroId: string, nome: string): Promise<Blob>;
 }
 
 /** Arquivo gerado pelo back para o usuário salvar (relatório, pacote). */

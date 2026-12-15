@@ -124,11 +124,21 @@ export function criarApiFalsa(): VeriditApi {
     async baixarPacote() {
       throw new ErroApi(501, 'NAO_IMPLEMENTADO', 'Download de pacote disponível apenas na API real');
     },
-    urlArquivoRegistro(registroId, arquivo) {
-      return arquivo.url ?? `/api/registros/${encodeURIComponent(registroId)}/arquivos/${encodeURIComponent(arquivo.nome)}`;
+    async baixarArquivoRegistro(token, registroId, nome) {
+      await espera();
+      const r = registros.get(registroId);
+      const arquivo = r?.dono === dono(token) ? r.arquivos.find((a) => a.nome === nome) : undefined;
+      if (!arquivo) throw new ErroApi(404, 'NAO_ENCONTRADO', 'Arquivo não encontrado neste registro');
+      if (arquivo.tipo !== 'TELA') throw new ErroApi(501, 'NAO_IMPLEMENTADO', 'O vídeo só está disponível com a API real');
+      return new Blob([TELA_DE_DEMONSTRACAO], { type: 'image/svg+xml' });
     },
   };
 }
+
+const TELA_DE_DEMONSTRACAO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1366 768" width="1366" height="768">
+  <rect width="100%" height="100%" fill="#e5e7eb"/>
+  <text x="50%" y="50%" text-anchor="middle" font-family="sans-serif" font-size="40" fill="#374151">Captura de demonstração</text>
+</svg>`;
 
 /** PDF mínimo e válido para o modo mock: só o título e o hash do manifesto (o PDF de verdade vem da relatorios-api). */
 function pdfDeDemonstracao(r: RegistroDetalhe): Blob {
